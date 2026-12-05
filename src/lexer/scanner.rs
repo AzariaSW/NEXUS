@@ -117,4 +117,43 @@ impl Scanner {
 
         self.make_token(kind)
     }
+
+    fn scan_token(&mut self) -> Result<Option<Token>, String> {
+        let ch = self.advance().unwrap();
+
+        match ch {
+            ' ' | '\r' | '\t' | '\n' => Ok(None),
+
+            ch if Self::is_alpha(ch) => Ok(Some(self.scan_identifier())),
+
+            _ => Err(format!(
+                "Unexpected character '{}' at line {}, column {}",
+                ch, self.start_line, self.start_column
+            )),
+        }
+    }
+
+    pub fn scan_tokens(&mut self) -> Result<Vec<Token>, String> {
+        let mut tokens = Vec::new();
+
+        while !self.is_at_end() {
+            self.start = self.current;
+            self.start_line = self.line;
+            self.start_column = self.column;
+
+            if let Some(token) = self.scan_token()? {
+                tokens.push(token);
+            }
+        }
+
+        tokens.push(Token {
+            kind: TokenKind::Eof,
+            lexeme: String::new(),
+            literal: None,
+            line: self.line,
+            column: self.column,
+        });
+
+        Ok(tokens)
+    }
 }
