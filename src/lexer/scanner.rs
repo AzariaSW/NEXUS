@@ -1,3 +1,5 @@
+use super::token::{Token, TokenKind};
+
 pub struct Scanner {
     source: Vec<char>,
     start: usize,
@@ -53,5 +55,66 @@ impl Scanner {
 
     fn peek_next(&self) -> Option<char> {
         self.source.get(self.current + 1).copied()
+    }
+
+    fn is_alpha(ch: char) -> bool {
+        ch.is_ascii_alphabetic() || ch == '_'
+    }
+
+    fn is_alpha_numeric(ch: char) -> bool {
+        Self::is_alpha(ch) || ch.is_ascii_digit()
+    }
+
+    fn identifier(&mut self) {
+        while let Some(ch) = self.peek() {
+            if Self::is_alpha_numeric(ch) {
+                self.advance();
+            } else {
+                break;
+            }
+        }
+    }
+
+    fn keyword_kind(text: &str) -> TokenKind {
+        match text {
+            "let" => TokenKind::Let,
+            "if" => TokenKind::If,
+            "else" => TokenKind::Else,
+            "while" => TokenKind::While,
+            "print" => TokenKind::Print,
+
+            "true" => TokenKind::True,
+            "false" => TokenKind::False,
+
+            "int" => TokenKind::Int,
+            "float" => TokenKind::Float,
+            "bool" => TokenKind::Bool,
+            "string" => TokenKind::String,
+
+            _ => TokenKind::Identifier,
+        }
+    }
+
+    fn current_lexeme(&self) -> String {
+        self.source[self.start..self.current].iter().collect()
+    }
+
+    fn make_token(&self, kind: TokenKind) -> Token {
+        Token {
+            kind,
+            lexeme: self.current_lexeme(),
+            literal: None,
+            line: self.start_line,
+            column: self.start_column,
+        }
+    }
+
+    fn scan_identifier(&mut self) -> Token {
+        self.identifier();
+
+        let text = self.current_lexeme();
+        let kind = Self::keyword_kind(&text);
+
+        self.make_token(kind)
     }
 }
