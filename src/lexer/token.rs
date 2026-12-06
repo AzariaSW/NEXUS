@@ -27,6 +27,15 @@ pub enum TokenKind {
     Star,
     Slash,
     Percent,
+    PlusPlus,
+    MinusMinus,
+
+    // Compound assignment
+    PlusEqual,
+    MinusEqual,
+    StarEqual,
+    SlashEqual,
+    PercentEqual,
 
     // Comparison operators
     EqualEqual,

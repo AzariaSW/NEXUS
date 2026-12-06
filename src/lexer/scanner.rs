@@ -126,6 +126,23 @@ impl Scanner {
 
             ch if Self::is_alpha(ch) => Ok(Some(self.scan_identifier())),
 
+            // Operators
+            '+' | '-' | '*' | '%' | '=' | '!' | '<' | '>' | '&' | '|' => {
+                Ok(Some(self.scan_operator(ch)?))
+            }
+
+            // Division and comments
+            '/' => self.scan_slash(),
+
+            // Punctuation
+            ':' => Ok(Some(self.make_token(TokenKind::Colon))),
+            ';' => Ok(Some(self.make_token(TokenKind::Semicolon))),
+            ',' => Ok(Some(self.make_token(TokenKind::Comma))),
+            '(' => Ok(Some(self.make_token(TokenKind::LeftParen))),
+            ')' => Ok(Some(self.make_token(TokenKind::RightParen))),
+            '{' => Ok(Some(self.make_token(TokenKind::LeftBrace))),
+            '}' => Ok(Some(self.make_token(TokenKind::RightBrace))),
+
             _ => Err(format!(
                 "Unexpected character '{}' at line {}, column {}",
                 ch, self.start_line, self.start_column
@@ -155,5 +172,101 @@ impl Scanner {
         });
 
         Ok(tokens)
+    }
+
+    fn scan_operator(&mut self, ch: char) -> Result<Token, String> {
+        let next = self.peek();
+
+        let (kind, consume_next) = match (ch, next) {
+            // Arithmetic
+            ('+', Some('+')) => (TokenKind::PlusPlus, true),
+            ('+', Some('=')) => (TokenKind::PlusEqual, true),
+            ('-', Some('-')) => (TokenKind::MinusMinus, true),
+            ('-', Some('=')) => (TokenKind::MinusEqual, true),
+            ('*', Some('=')) => (TokenKind::StarEqual, true),
+            ('/', Some('=')) => (TokenKind::SlashEqual, true),
+            ('%', Some('=')) => (TokenKind::PercentEqual, true),
+
+            // Comparison
+            ('=', Some('=')) => (TokenKind::EqualEqual, true),
+            ('!', Some('=')) => (TokenKind::BangEqual, true),
+            ('<', Some('=')) => (TokenKind::LessEqual, true),
+            ('>', Some('=')) => (TokenKind::GreaterEqual, true),
+
+            // Logical
+            ('&', Some('&')) => (TokenKind::AndAnd, true),
+            ('|', Some('|')) => (TokenKind::OrOr, true),
+
+            // Single-character operators
+            ('+', _) => (TokenKind::Plus, false),
+            ('-', _) => (TokenKind::Minus, false),
+            ('*', _) => (TokenKind::Star, false),
+            ('/', _) => (TokenKind::Slash, false),
+            ('%', _) => (TokenKind::Percent, false),
+            ('=', _) => (TokenKind::Assign, false),
+            ('!', _) => (TokenKind::Bang, false),
+            ('<', _) => (TokenKind::Less, false),
+            ('>', _) => (TokenKind::Greater, false),
+
+            _ => {
+                return Err(format!(
+                    "Unexpected character '{}' at line {}, column {}",
+                    ch, self.start_line, self.start_column
+                ));
+            }
+        };
+
+        if consume_next {
+            self.advance();
+        }
+
+        Ok(self.make_token(kind))
+    }
+
+    fn skip_line_comment(&mut self) {
+        while let Some(ch) = self.peek() {
+            if ch == '\n' {
+                break;
+            }
+
+            self.advance();
+        }
+    }
+
+    fn skip_block_comment(&mut self) -> Result<(), String> {
+        loop {
+            if self.is_at_end() {
+                return Err(format!(
+                    "Unterminated block comment at line {}, column {}",
+                    self.start_line, self.start_column
+                ));
+            }
+
+            if self.peek() == Some('*') && self.peek_next() == Some('/') {
+                self.advance(); // Consume *
+                self.advance(); // Consume /
+                return Ok(());
+            }
+
+            self.advance();
+        }
+    }
+
+    fn scan_slash(&mut self) -> Result<Option<Token>, String> {
+        match self.peek() {
+            Some('/') => {
+                self.advance();
+                self.skip_line_comment();
+                Ok(None)
+            }
+
+            Some('*') => {
+                self.advance();
+                self.skip_block_comment()?;
+                Ok(None)
+            }
+
+            _ => Ok(Some(self.scan_operator('/')?)),
+        }
     }
 }
