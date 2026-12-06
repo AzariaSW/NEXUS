@@ -6,8 +6,6 @@ pub enum TokenKind {
     Else,
     While,
     Print,
-    True,
-    False,
 
     // Types
     Int,
@@ -18,6 +16,7 @@ pub enum TokenKind {
     // Identifiers and literals
     Identifier,
     Integer,
+    BooleanLiteral,
     FloatLiteral,
     StringLiteral,
 

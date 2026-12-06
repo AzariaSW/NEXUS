@@ -1,4 +1,4 @@
-use super::token::{Token, TokenKind};
+use super::token::{Literal, Token, TokenKind};
 
 pub struct Scanner {
     source: Vec<char>,
@@ -83,9 +83,6 @@ impl Scanner {
             "while" => TokenKind::While,
             "print" => TokenKind::Print,
 
-            "true" => TokenKind::True,
-            "false" => TokenKind::False,
-
             "int" => TokenKind::Int,
             "float" => TokenKind::Float,
             "bool" => TokenKind::Bool,
@@ -113,9 +110,25 @@ impl Scanner {
         self.identifier();
 
         let text = self.current_lexeme();
-        let kind = Self::keyword_kind(&text);
 
-        self.make_token(kind)
+        match text.as_str() {
+            "true" => {
+                let mut token = self.make_token(TokenKind::BooleanLiteral);
+                token.literal = Some(Literal::Boolean(true));
+                token
+            }
+
+            "false" => {
+                let mut token = self.make_token(TokenKind::BooleanLiteral);
+                token.literal = Some(Literal::Boolean(false));
+                token
+            }
+
+            _ => {
+                let kind = Self::keyword_kind(&text);
+                self.make_token(kind)
+            }
+        }
     }
 
     fn scan_token(&mut self) -> Result<Option<Token>, String> {
@@ -133,6 +146,10 @@ impl Scanner {
 
             // Division and comments
             '/' => self.scan_slash(),
+
+            //literals
+            ch if Self::is_digit(ch) => Ok(Some(self.scan_number()?)),
+            '"' | '\'' => Ok(Some(self.scan_string(ch)?)),
 
             // Punctuation
             ':' => Ok(Some(self.make_token(TokenKind::Colon))),
@@ -268,5 +285,211 @@ impl Scanner {
 
             _ => Ok(Some(self.scan_operator('/')?)),
         }
+    }
+
+    fn is_digit(ch: char) -> bool {
+        ch.is_ascii_digit()
+    }
+
+    fn scan_number(&mut self) -> Result<Token, String> {
+        while let Some(ch) = self.peek() {
+            if Self::is_digit(ch) {
+                self.advance();
+            } else {
+                break;
+            }
+        }
+
+        // Check whether this is a floating-point number.
+        let is_float =
+            self.peek() == Some('.') && self.peek_next().map(Self::is_digit).unwrap_or(false);
+
+        if is_float {
+            self.advance();
+
+            while let Some(ch) = self.peek() {
+                if Self::is_digit(ch) {
+                    self.advance();
+                } else {
+                    break;
+                }
+            }
+
+            let value = self
+                .current_lexeme()
+                .parse::<f64>()
+                .map_err(|_| "Invalid float literal".to_string())?;
+
+            if !value.is_finite() {
+                return Err("Float literal out of range".to_string());
+            }
+
+            let mut token = self.make_token(TokenKind::FloatLiteral);
+            token.literal = Some(super::token::Literal::Float(value));
+
+            Ok(token)
+        } else {
+            let value = self
+                .current_lexeme()
+                .parse::<i64>()
+                .map_err(|_| "Integer literal out of range".to_string())?;
+
+            let mut token = self.make_token(TokenKind::Integer);
+            token.literal = Some(super::token::Literal::Integer(value));
+
+            Ok(token)
+        }
+    }
+
+    fn scan_string(&mut self, delimiter: char) -> Result<Token, String> {
+        let mut value = String::new();
+
+        while let Some(ch) = self.peek() {
+            // Closing delimiter
+            if ch == delimiter {
+                self.advance();
+
+                let mut token = self.make_token(TokenKind::StringLiteral);
+                token.literal = Some(Literal::String(value));
+
+                return Ok(token);
+            }
+
+            // Newlines are not allowed inside strings.
+            if ch == '\n' {
+                return Err(format!(
+                    "Unterminated string at line {}, column {}",
+                    self.start_line, self.start_column
+                ));
+            }
+
+            // Escape sequences
+            if ch == '\\' {
+                self.advance();
+
+                let escaped = self.advance().ok_or_else(|| {
+                    format!(
+                        "Unterminated escape sequence at line {}, column {}",
+                        self.start_line, self.start_column
+                    )
+                })?;
+
+                let escaped_char = match escaped {
+                    'n' => '\n',
+                    't' => '\t',
+                    '\\' => '\\',
+                    '"' => '"',
+                    '\'' => '\'',
+
+                    _ => {
+                        return Err(format!(
+                            "Invalid escape sequence '\\{}' at line {}, column {}",
+                            escaped, self.line, self.column
+                        ));
+                    }
+                };
+
+                value.push(escaped_char);
+            } else {
+                value.push(ch);
+                self.advance();
+            }
+        }
+
+        Err(format!(
+            "Unterminated string at line {}, column {}",
+            self.start_line, self.start_column
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lexer::token::Literal;
+
+    #[test]
+    fn test_integer_and_float_literals() {
+        let mut scanner = Scanner::new("123 45.67");
+        let tokens = scanner.scan_tokens().unwrap();
+
+        assert_eq!(tokens[0].kind, TokenKind::Integer);
+        assert_eq!(tokens[0].literal, Some(Literal::Integer(123)));
+
+        assert_eq!(tokens[1].kind, TokenKind::FloatLiteral);
+        assert_eq!(tokens[1].literal, Some(Literal::Float(45.67)));
+
+        assert_eq!(tokens[2].kind, TokenKind::Eof);
+    }
+
+    #[test]
+    fn test_boolean_literals() {
+        let mut scanner = Scanner::new("true false");
+        let tokens = scanner.scan_tokens().unwrap();
+
+        assert_eq!(tokens[0].literal, Some(Literal::Boolean(true)));
+        assert_eq!(tokens[0].kind, TokenKind::BooleanLiteral);
+        
+        assert_eq!(tokens[1].literal, Some(Literal::Boolean(false)));
+        assert_eq!(tokens[1].kind, TokenKind::BooleanLiteral);
+    }
+
+    #[test]
+    fn test_operators() {
+        let mut scanner = Scanner::new("+ += ++ - -= --");
+        let tokens = scanner.scan_tokens().unwrap();
+
+        let expected = vec![
+            TokenKind::Plus,
+            TokenKind::PlusEqual,
+            TokenKind::PlusPlus,
+            TokenKind::Minus,
+            TokenKind::MinusEqual,
+            TokenKind::MinusMinus,
+            TokenKind::Eof,
+        ];
+
+        let actual: Vec<TokenKind> = tokens.iter().map(|t| t.kind.clone()).collect();
+
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn test_comments_are_ignored() {
+        let mut scanner = Scanner::new("let x = 10; // comment\n/* block comment */ let y = 20;");
+
+        let tokens = scanner.scan_tokens().unwrap();
+
+        let expected = vec![
+            TokenKind::Let,
+            TokenKind::Identifier,
+            TokenKind::Assign,
+            TokenKind::Integer,
+            TokenKind::Semicolon,
+            TokenKind::Let,
+            TokenKind::Identifier,
+            TokenKind::Assign,
+            TokenKind::Integer,
+            TokenKind::Semicolon,
+            TokenKind::Eof,
+        ];
+
+        let actual: Vec<TokenKind> = tokens.iter().map(|t| t.kind.clone()).collect();
+
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn test_unterminated_block_comment() {
+        let mut scanner = Scanner::new("/* unfinished comment");
+
+        assert!(scanner.scan_tokens().is_err());
+    }
+
+    #[test]
+    fn test_unterminated_string() {
+        let mut scanner = Scanner::new("\"unfinished");
+
+        assert!(scanner.scan_tokens().is_err());
     }
 }
