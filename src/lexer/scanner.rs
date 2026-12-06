@@ -331,6 +331,21 @@ impl Scanner {
                 }
             }
 
+            if self.peek().is_some_and(Self::is_alpha) {
+                while let Some(ch) = self.peek() {
+                    if Self::is_alpha_numeric(ch) {
+                        self.advance();
+                    } else {
+                        break;
+                    }
+                }
+
+                return Err(LexError::new(
+                    "Invalid character after numeric literal".to_string(),
+                    self.start_line,
+                    self.start_column,
+                ));
+            }
             let value = self.current_lexeme().parse::<f64>().map_err(|_| {
                 LexError::new(
                     "Invalid float literal".to_string(),
@@ -352,6 +367,22 @@ impl Scanner {
 
             Ok(token)
         } else {
+            if self.peek().is_some_and(Self::is_alpha) {
+                while let Some(ch) = self.peek() {
+                    if Self::is_alpha_numeric(ch) {
+                        self.advance();
+                    } else {
+                        break;
+                    }
+                }
+
+                return Err(LexError::new(
+                    "Invalid character after numeric literal".to_string(),
+                    self.start_line,
+                    self.start_column,
+                ));
+            }
+
             let value = self.current_lexeme().parse::<i64>().map_err(|_| {
                 LexError::new(
                     "Integer literal out of range".to_string(),
@@ -444,9 +475,13 @@ impl Scanner {
             }
 
             if ch == '\\' {
-                self.advance(); // Consume the backslash
+                self.advance();
 
-                // Consume the escaped character, if one exists.
+                // Do not recover across a newline.
+                if self.peek() == Some('\n') {
+                    return;
+                }
+
                 if !self.is_at_end() {
                     self.advance();
                 }
@@ -677,5 +712,42 @@ mod tests {
         assert!(result.tokens.iter().any(|token| token.lexeme == "let"));
         assert!(result.tokens.iter().any(|token| token.lexeme == "x"));
         assert!(result.tokens.iter().any(|token| token.lexeme == "10"));
+    }
+
+    #[test]
+    fn test_multiple_lexical_errors() {
+        let source = "let x = @;\nlet y = #;\nlet z = 30;";
+
+        let mut scanner = Scanner::new(source);
+        let result = scanner.scan_tokens();
+
+        assert_eq!(result.errors.len(), 2);
+
+        assert_eq!(result.errors[0].line, 1);
+        assert_eq!(result.errors[1].line, 2);
+
+        // Scanner should continue after both errors.
+        assert!(result.tokens.iter().any(|token| token.lexeme == "z"));
+        assert!(result.tokens.iter().any(|token| token.lexeme == "30"));
+
+        assert_eq!(result.tokens.last().unwrap().kind, TokenKind::Eof);
+    }
+
+    #[test]
+    fn test_invalid_number_identifier_combination() {
+        let mut scanner = Scanner::new("let x = 123abc; let y = 20;");
+
+        let result = scanner.scan_tokens();
+
+        assert_eq!(result.errors.len(), 1);
+
+        assert!(
+            result.errors[0]
+                .message
+                .contains("Invalid character after numeric literal")
+        );
+
+        assert!(result.tokens.iter().any(|token| token.lexeme == "y"));
+        assert!(result.tokens.iter().any(|token| token.lexeme == "20"));
     }
 }
