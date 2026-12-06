@@ -1,4 +1,10 @@
+use super::error::LexError;
 use super::token::{Literal, Token, TokenKind};
+
+pub struct ScanResult {
+    pub tokens: Vec<Token>,
+    pub errors: Vec<LexError>,
+}
 
 pub struct Scanner {
     source: Vec<char>,
@@ -131,7 +137,7 @@ impl Scanner {
         }
     }
 
-    fn scan_token(&mut self) -> Result<Option<Token>, String> {
+    fn scan_token(&mut self) -> Result<Option<Token>, LexError> {
         let ch = self.advance().unwrap();
 
         match ch {
@@ -160,23 +166,31 @@ impl Scanner {
             '{' => Ok(Some(self.make_token(TokenKind::LeftBrace))),
             '}' => Ok(Some(self.make_token(TokenKind::RightBrace))),
 
-            _ => Err(format!(
-                "Unexpected character '{}' at line {}, column {}",
-                ch, self.start_line, self.start_column
+            _ => Err(LexError::new(
+                format!("Unexpected character '{}'", ch),
+                self.start_line,
+                self.start_column,
             )),
         }
     }
 
-    pub fn scan_tokens(&mut self) -> Result<Vec<Token>, String> {
+    pub fn scan_tokens(&mut self) -> ScanResult {
         let mut tokens = Vec::new();
+        let mut errors = Vec::new();
 
         while !self.is_at_end() {
             self.start = self.current;
             self.start_line = self.line;
             self.start_column = self.column;
 
-            if let Some(token) = self.scan_token()? {
-                tokens.push(token);
+            match self.scan_token() {
+                Ok(Some(token)) => tokens.push(token),
+
+                Ok(None) => {}
+
+                Err(error) => {
+                    errors.push(error);
+                }
             }
         }
 
@@ -188,10 +202,10 @@ impl Scanner {
             column: self.column,
         });
 
-        Ok(tokens)
+        ScanResult { tokens, errors }
     }
 
-    fn scan_operator(&mut self, ch: char) -> Result<Token, String> {
+    fn scan_operator(&mut self, ch: char) -> Result<Token, LexError> {
         let next = self.peek();
 
         let (kind, consume_next) = match (ch, next) {
@@ -226,9 +240,10 @@ impl Scanner {
             ('>', _) => (TokenKind::Greater, false),
 
             _ => {
-                return Err(format!(
-                    "Unexpected character '{}' at line {}, column {}",
-                    ch, self.start_line, self.start_column
+                return Err(LexError::new(
+                    format!("Unexpected character '{}'", ch),
+                    self.start_line,
+                    self.start_column,
                 ));
             }
         };
@@ -250,12 +265,13 @@ impl Scanner {
         }
     }
 
-    fn skip_block_comment(&mut self) -> Result<(), String> {
+    fn skip_block_comment(&mut self) -> Result<(), LexError> {
         loop {
             if self.is_at_end() {
-                return Err(format!(
-                    "Unterminated block comment at line {}, column {}",
-                    self.start_line, self.start_column
+                return Err(LexError::new(
+                    "Unterminated block comment".to_string(),
+                    self.start_line,
+                    self.start_column,
                 ));
             }
 
@@ -269,7 +285,7 @@ impl Scanner {
         }
     }
 
-    fn scan_slash(&mut self) -> Result<Option<Token>, String> {
+    fn scan_slash(&mut self) -> Result<Option<Token>, LexError> {
         match self.peek() {
             Some('/') => {
                 self.advance();
@@ -291,7 +307,7 @@ impl Scanner {
         ch.is_ascii_digit()
     }
 
-    fn scan_number(&mut self) -> Result<Token, String> {
+    fn scan_number(&mut self) -> Result<Token, LexError> {
         while let Some(ch) = self.peek() {
             if Self::is_digit(ch) {
                 self.advance();
@@ -315,13 +331,20 @@ impl Scanner {
                 }
             }
 
-            let value = self
-                .current_lexeme()
-                .parse::<f64>()
-                .map_err(|_| "Invalid float literal".to_string())?;
+            let value = self.current_lexeme().parse::<f64>().map_err(|_| {
+                LexError::new(
+                    "Invalid float literal".to_string(),
+                    self.start_line,
+                    self.start_column,
+                )
+            })?;
 
             if !value.is_finite() {
-                return Err("Float literal out of range".to_string());
+                return Err(LexError::new(
+                    "Float literal out of range".to_string(),
+                    self.start_line,
+                    self.start_column,
+                ));
             }
 
             let mut token = self.make_token(TokenKind::FloatLiteral);
@@ -329,10 +352,13 @@ impl Scanner {
 
             Ok(token)
         } else {
-            let value = self
-                .current_lexeme()
-                .parse::<i64>()
-                .map_err(|_| "Integer literal out of range".to_string())?;
+            let value = self.current_lexeme().parse::<i64>().map_err(|_| {
+                LexError::new(
+                    "Integer literal out of range".to_string(),
+                    self.start_line,
+                    self.start_column,
+                )
+            })?;
 
             let mut token = self.make_token(TokenKind::Integer);
             token.literal = Some(super::token::Literal::Integer(value));
@@ -341,7 +367,7 @@ impl Scanner {
         }
     }
 
-    fn scan_string(&mut self, delimiter: char) -> Result<Token, String> {
+    fn scan_string(&mut self, delimiter: char) -> Result<Token, LexError> {
         let mut value = String::new();
 
         while let Some(ch) = self.peek() {
@@ -357,20 +383,25 @@ impl Scanner {
 
             // Newlines are not allowed inside strings.
             if ch == '\n' {
-                return Err(format!(
-                    "Unterminated string at line {}, column {}",
-                    self.start_line, self.start_column
+                return Err(LexError::new(
+                    format!("Unterminated string"),
+                    self.start_line,
+                    self.start_column,
                 ));
             }
 
             // Escape sequences
             if ch == '\\' {
+                let escape_line = self.line;
+                let escape_column = self.column;
+
                 self.advance();
 
                 let escaped = self.advance().ok_or_else(|| {
-                    format!(
-                        "Unterminated escape sequence at line {}, column {}",
-                        self.start_line, self.start_column
+                    LexError::new(
+                        format!("Unterminated escape sequence"),
+                        escape_line,
+                        escape_column,
                     )
                 })?;
 
@@ -382,9 +413,12 @@ impl Scanner {
                     '\'' => '\'',
 
                     _ => {
-                        return Err(format!(
-                            "Invalid escape sequence '\\{}' at line {}, column {}",
-                            escaped, self.line, self.column
+                        self.recover_string(delimiter);
+
+                        return Err(LexError::new(
+                            format!("Invalid escape sequence '\\{}'", escaped),
+                            escape_line,
+                            escape_column,
                         ));
                     }
                 };
@@ -396,10 +430,37 @@ impl Scanner {
             }
         }
 
-        Err(format!(
-            "Unterminated string at line {}, column {}",
-            self.start_line, self.start_column
+        Err(LexError::new(
+            format!("Unterminated string"),
+            self.start_line,
+            self.start_column,
         ))
+    }
+
+    fn recover_string(&mut self, delimiter: char) {
+        while let Some(ch) = self.peek() {
+            if ch == '\n' {
+                return;
+            }
+
+            if ch == '\\' {
+                self.advance(); // Consume the backslash
+
+                // Consume the escaped character, if one exists.
+                if !self.is_at_end() {
+                    self.advance();
+                }
+
+                continue;
+            }
+
+            if ch == delimiter {
+                self.advance();
+                return;
+            }
+
+            self.advance();
+        }
     }
 }
 
@@ -411,7 +472,10 @@ mod tests {
     #[test]
     fn test_integer_and_float_literals() {
         let mut scanner = Scanner::new("123 45.67");
-        let tokens = scanner.scan_tokens().unwrap();
+
+        let result = scanner.scan_tokens();
+        assert!(result.errors.is_empty());
+        let tokens = result.tokens;
 
         assert_eq!(tokens[0].kind, TokenKind::Integer);
         assert_eq!(tokens[0].literal, Some(Literal::Integer(123)));
@@ -425,11 +489,14 @@ mod tests {
     #[test]
     fn test_boolean_literals() {
         let mut scanner = Scanner::new("true false");
-        let tokens = scanner.scan_tokens().unwrap();
+
+        let result = scanner.scan_tokens();
+        assert!(result.errors.is_empty());
+        let tokens = result.tokens;
 
         assert_eq!(tokens[0].literal, Some(Literal::Boolean(true)));
         assert_eq!(tokens[0].kind, TokenKind::BooleanLiteral);
-        
+
         assert_eq!(tokens[1].literal, Some(Literal::Boolean(false)));
         assert_eq!(tokens[1].kind, TokenKind::BooleanLiteral);
     }
@@ -437,7 +504,10 @@ mod tests {
     #[test]
     fn test_operators() {
         let mut scanner = Scanner::new("+ += ++ - -= --");
-        let tokens = scanner.scan_tokens().unwrap();
+
+        let result = scanner.scan_tokens();
+        assert!(result.errors.is_empty());
+        let tokens = result.tokens;
 
         let expected = vec![
             TokenKind::Plus,
@@ -458,7 +528,9 @@ mod tests {
     fn test_comments_are_ignored() {
         let mut scanner = Scanner::new("let x = 10; // comment\n/* block comment */ let y = 20;");
 
-        let tokens = scanner.scan_tokens().unwrap();
+        let result = scanner.scan_tokens();
+        assert!(result.errors.is_empty());
+        let tokens = result.tokens;
 
         let expected = vec![
             TokenKind::Let,
@@ -481,15 +553,129 @@ mod tests {
 
     #[test]
     fn test_unterminated_block_comment() {
-        let mut scanner = Scanner::new("/* unfinished comment");
+        let mut scanner = Scanner::new("/* unfinished");
 
-        assert!(scanner.scan_tokens().is_err());
+        let result = scanner.scan_tokens();
+
+        assert_eq!(result.errors.len(), 1);
+        assert!(
+            result.errors[0]
+                .message
+                .contains("Unterminated block comment")
+        );
     }
 
     #[test]
     fn test_unterminated_string() {
         let mut scanner = Scanner::new("\"unfinished");
 
-        assert!(scanner.scan_tokens().is_err());
+        let result = scanner.scan_tokens();
+
+        assert_eq!(result.errors.len(), 1);
+        assert!(result.errors[0].message.contains("Unterminated string"));
+    }
+    #[test]
+    fn test_string_escapes() {
+        let source = r#""Hello\nWorld" 'It\'s NEXUS' "He said \"Hi\"" "C:\\NEXUS""#;
+
+        let mut scanner = Scanner::new(source);
+
+        let result = scanner.scan_tokens();
+        assert!(result.errors.is_empty());
+        let tokens = result.tokens;
+
+        // Newline escape
+        assert_eq!(tokens[0].lexeme, r#""Hello\nWorld""#);
+        assert_eq!(
+            tokens[0].literal,
+            Some(Literal::String("Hello\nWorld".to_string()))
+        );
+
+        // Escaped single quote
+        assert_eq!(
+            tokens[1].literal,
+            Some(Literal::String("It's NEXUS".to_string()))
+        );
+
+        // Escaped double quotes
+        assert_eq!(
+            tokens[2].literal,
+            Some(Literal::String("He said \"Hi\"".to_string()))
+        );
+
+        // Escaped backslash
+        assert_eq!(
+            tokens[3].literal,
+            Some(Literal::String("C:\\NEXUS".to_string()))
+        );
+
+        assert_eq!(tokens[4].kind, TokenKind::Eof);
+    }
+
+    #[test]
+    fn test_invalid_escape_sequence() {
+        let mut scanner = Scanner::new(r#""Hello\qWorld""#);
+
+        let result = scanner.scan_tokens();
+
+        assert_eq!(result.errors.len(), 1);
+        assert!(result.errors[0].message.contains("Invalid escape sequence"));
+    }
+
+    #[test]
+    fn test_invalid_escape_error_position() {
+        let mut scanner = Scanner::new("\"Hello\\qWorld\"");
+
+        let result = scanner.scan_tokens();
+
+        assert_eq!(result.errors.len(), 1);
+
+        assert_eq!(result.errors[0].line, 1);
+        assert_eq!(result.errors[0].column, 7);
+    }
+
+    #[test]
+    fn test_scanner_recovers_after_lexical_error() {
+        let source = "let x = 10;\nlet y = @;\nlet z = 20;";
+
+        let mut scanner = Scanner::new(source);
+        let result = scanner.scan_tokens();
+
+        // Exactly one lexical error
+        assert_eq!(result.errors.len(), 1);
+
+        // The scanner continues after encountering @
+        assert_eq!(result.errors[0].line, 2);
+
+        // The final declaration is still recognized
+        assert!(result.tokens.iter().any(|token| { token.lexeme == "z" }));
+
+        assert_eq!(result.tokens.last().unwrap().kind, TokenKind::Eof);
+    }
+
+    #[test]
+    fn test_division_operator() {
+        let mut scanner = Scanner::new("10 / 2");
+
+        let result = scanner.scan_tokens();
+
+        assert!(result.errors.is_empty());
+
+        assert_eq!(result.tokens[1].kind, TokenKind::Slash);
+    }
+
+    #[test]
+    fn test_recovery_with_escaped_quote() {
+        let source = r#""bad\q text with \"quoted\" text" let x = 10;"#;
+
+        let mut scanner = Scanner::new(source);
+        let result = scanner.scan_tokens();
+
+        assert_eq!(result.errors.len(), 1);
+
+        // The declaration after the invalid string must still be scanned.
+        assert!(result.tokens.iter().any(|token| token.lexeme == "let"));
+        assert!(result.tokens.iter().any(|token| token.lexeme == "x"));
+        assert!(result.tokens.iter().any(|token| token.lexeme == "10"));
     }
 }

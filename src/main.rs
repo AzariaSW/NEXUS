@@ -3,19 +3,30 @@ mod lexer;
 use lexer::scanner::Scanner;
 
 fn main() {
-    let source = "let age = 20;";
+    let source = "let message = 'Hello\n\"NEXUS\"';";
 
     let mut scanner = Scanner::new(source);
 
-    match scanner.scan_tokens() {
-        Ok(tokens) => {
-            for token in tokens {
-                println!("{:?}", token);
-            }
-        }
+    let result = scanner.scan_tokens();
 
-        Err(error) => {
-            eprintln!("Lexer error: {}", error);
-        }
+    println!("========== TOKENS ==========");
+
+    for token in &result.tokens {
+        println!("{:?}", token);
+    }
+
+    println!("\n========== LEXICAL ERRORS ==========");
+
+    for error in &result.errors {
+        eprintln!("{}", error);
+    }
+
+    if result.errors.is_empty() {
+        println!("\nLexical analysis completed successfully!");
+    } else {
+        println!(
+            "\nLexical analysis completed with {} error(s).",
+            result.errors.len()
+        );
     }
 }
