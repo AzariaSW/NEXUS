@@ -3,10 +3,15 @@ mod lexer;
 use lexer::scanner::Scanner;
 
 fn main() {
-    let source = "let message = 'Hello\n\"NEXUS\"';";
+    let source = match std::fs::read_to_string("test.nxs") {
+        Ok(source) => source,
+        Err(error) => {
+            eprintln!("Error reading test.nxs: {}", error);
+            return;
+        }
+    };
 
-    let mut scanner = Scanner::new(source);
-
+    let mut scanner = Scanner::new(&source);
     let result = scanner.scan_tokens();
 
     println!("========== TOKENS ==========");

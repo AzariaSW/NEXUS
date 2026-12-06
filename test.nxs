@@ -1,0 +1,9 @@
+let message = "Hello\n\"NEXUS\"";
+let age = 20;
+let height = 1.78;
+
+if age >= 18 {
+    print message;
+}
+
+// This is a comment
