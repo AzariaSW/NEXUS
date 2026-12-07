@@ -1,9 +1,12 @@
-let message = "Hello\n\"NEXUS\"";
-let age = 20;
-let height = 1.78;
+let age: int = 20;
+let height: float = 1.75;
+let active: bool = true;
+let name: string = "NEXUS";
 
-if age >= 18 {
-    print message;
-}
-
-// This is a comment
+print(age);
+print("Hello, " + "NEXUS");
+print(10 + 2 * 3);
+print((10 + 2) * 3);
+print(10 - 3 - 2);
+print(-10 + 5);
+print(!active);

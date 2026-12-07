@@ -1,0 +1,517 @@
+use crate::lexer::token::{Literal, Token, TokenKind};
+use crate::parser::ast::{
+    BinaryOp, Expr, ExprKind, NodeId, Position, Program, Span, Stmt, StmtKind, Type, UnaryOp,
+};
+use crate::parser::error::ParseError;
+
+pub struct Parser {
+    tokens: Vec<Token>,
+    current: usize,
+    errors: Vec<ParseError>,
+    next_node_id: u32,
+}
+
+impl Parser {
+    pub fn new(mut tokens: Vec<Token>) -> Self {
+        // Ensure that the parser always has an EOF token.
+        if tokens.last().map(|token| &token.kind) != Some(&TokenKind::Eof) {
+            let (line, column) = tokens
+                .last()
+                .map(|token| (token.line, token.column + token.lexeme.len()))
+                .unwrap_or((1, 1));
+
+            tokens.push(Token {
+                kind: TokenKind::Eof,
+                lexeme: String::new(),
+                literal: None,
+                line,
+                column,
+            });
+        }
+
+        Self {
+            tokens,
+            current: 0,
+            errors: Vec::new(),
+            next_node_id: 0,
+        }
+    }
+
+    // Returns the current token without consuming it.
+    fn peek(&self) -> &Token {
+        &self.tokens[self.current]
+    }
+
+    // Returns the previously consumed token.
+    fn previous(&self) -> Option<&Token> {
+        self.current.checked_sub(1).map(|index| &self.tokens[index])
+    }
+
+    // Checks whether we have reached the end of the source.
+    fn is_at_end(&self) -> bool {
+        self.peek().kind == TokenKind::Eof
+    }
+
+    // Consumes the current token and moves forward.
+    fn advance(&mut self) -> &Token {
+        if !self.is_at_end() {
+            self.current += 1;
+        }
+
+        self.previous().expect("No previous token after advance")
+    }
+
+    // Checks the current token without consuming it.
+    fn check(&self, kind: &TokenKind) -> bool {
+        &self.peek().kind == kind
+    }
+
+    // Consumes a token if it matches one of the supplied kinds.
+    fn matches(&mut self, kinds: &[TokenKind]) -> bool {
+        for kind in kinds {
+            if self.check(kind) {
+                self.advance();
+                return true;
+            }
+        }
+
+        false
+    }
+
+    // Gives access to accumulated parser errors.
+    pub fn errors(&self) -> &[ParseError] {
+        &self.errors
+    }
+
+    // Creates an error using the current token.
+    fn report_error(&mut self, message: String, expected: Vec<TokenKind>) {
+        let token = self.peek();
+
+        self.errors.push(ParseError::new(
+            message,
+            token.line,
+            token.column,
+            expected,
+            token.kind.clone(),
+            token.lexeme.clone(),
+        ));
+    }
+
+    pub fn parse_program(&mut self) -> Program {
+        let mut statements = Vec::new();
+
+        while !self.is_at_end() {
+            let statement_start = self.current;
+
+            // A closing brace is only valid inside a block.
+            if self.check(&TokenKind::RightBrace) {
+                self.report_error(
+                    "Unexpected '}' outside a block.".to_string(),
+                    vec![TokenKind::Let, TokenKind::Print, TokenKind::Eof],
+                );
+
+                self.advance();
+                continue;
+            }
+
+            if let Some(statement) = self.parse_statement() {
+                statements.push(statement);
+            } else {
+                self.synchronize(statement_start);
+            }
+        }
+
+        Program { statements }
+    }
+
+    fn parse_statement(&mut self) -> Option<Stmt> {
+        if self.matches(&[TokenKind::Let]) {
+            return self.parse_variable_declaration();
+        }
+
+        if self.matches(&[TokenKind::Print]) {
+            return self.parse_print_statement();
+        }
+
+        self.report_error(
+            "Expected a statement.".to_string(),
+            vec![TokenKind::Let, TokenKind::Print],
+        );
+
+        None
+    }
+
+    // Skips invalid tokens until a safe statement boundary is found.
+    fn synchronize(&mut self, statement_start: usize) {
+        // Guarantee progress if the failed parser consumed nothing.
+        if self.current == statement_start && !self.is_at_end() {
+            if !self.check(&TokenKind::RightBrace) {
+                self.advance();
+            }
+        }
+
+        loop {
+            if self.is_at_end() {
+                return;
+            }
+
+            // A semicolon marks the end of a statement.
+            if self.check(&TokenKind::Semicolon) {
+                self.advance();
+                return;
+            }
+
+            // Preserve the closing brace for the block parser.
+            if self.check(&TokenKind::RightBrace) {
+                return;
+            }
+
+            // These tokens can begin another statement.
+            if self.check(&TokenKind::Let)
+                || self.check(&TokenKind::If)
+                || self.check(&TokenKind::While)
+                || self.check(&TokenKind::Print)
+            {
+                return;
+            }
+
+            self.advance();
+        }
+    }
+
+    fn new_node_id(&mut self) -> NodeId {
+        let id = NodeId(self.next_node_id);
+        self.next_node_id += 1;
+        id
+    }
+
+    fn consume(&mut self, kind: TokenKind, message: &str) -> Option<Token> {
+        if self.check(&kind) {
+            Some(self.advance().clone())
+        } else {
+            self.report_error(message.to_string(), vec![kind]);
+            None
+        }
+    }
+
+    fn parse_type(&mut self) -> Option<Type> {
+        match self.peek().kind {
+            TokenKind::Int => {
+                self.advance();
+                Some(Type::Int)
+            }
+
+            TokenKind::Float => {
+                self.advance();
+                Some(Type::Float)
+            }
+
+            TokenKind::Bool => {
+                self.advance();
+                Some(Type::Bool)
+            }
+
+            TokenKind::String => {
+                self.advance();
+                Some(Type::String)
+            }
+
+            _ => {
+                self.report_error(
+                    "Expected a type: int, float, bool, or string.".to_string(),
+                    vec![
+                        TokenKind::Int,
+                        TokenKind::Float,
+                        TokenKind::Bool,
+                        TokenKind::String,
+                    ],
+                );
+
+                None
+            }
+        }
+    }
+
+    fn parse_variable_declaration(&mut self) -> Option<Stmt> {
+        let start = self.previous()?.clone();
+
+        // let IDENTIFIER
+        let name = self.consume(
+            TokenKind::Identifier,
+            "Expected a variable name after 'let'.",
+        )?;
+
+        // :
+        self.consume(TokenKind::Colon, "Expected ':' after the variable name.")?;
+
+        // type
+        let var_type = self.parse_type()?;
+
+        // =
+        self.consume(TokenKind::Assign, "Expected '=' after the variable type.")?;
+
+        // initializer expression
+        let initializer = self.parse_expression()?;
+
+        // ;
+        let end = self.consume(
+            TokenKind::Semicolon,
+            "Expected ';' after variable declaration.",
+        )?;
+
+        let span = self.make_span(&start, &end);
+        let id = self.new_node_id();
+
+        Some(Stmt {
+            id,
+            span,
+            kind: StmtKind::VariableDeclaration {
+                name: name.lexeme,
+                var_type,
+                initializer,
+            },
+        })
+    }
+
+    fn parse_print_statement(&mut self) -> Option<Stmt> {
+        let start = self.previous()?.clone();
+
+        self.consume(TokenKind::LeftParen, "Expected '(' after 'print'.")?;
+
+        let expression = self.parse_expression()?;
+
+        self.consume(
+            TokenKind::RightParen,
+            "Expected ')' after print expression.",
+        )?;
+
+        let end = self.consume(TokenKind::Semicolon, "Expected ';' after print statement.")?;
+
+        let span = self.make_span(&start, &end);
+        let id = self.new_node_id();
+
+        Some(Stmt {
+            id,
+            span,
+            kind: StmtKind::Print { expression },
+        })
+    }
+
+    fn parse_expression(&mut self) -> Option<Expr> {
+        self.parse_logical_or()
+    }
+
+    fn parse_primary(&mut self) -> Option<Expr> {
+        let token = self.peek().clone();
+
+        match token.kind {
+            TokenKind::Integer
+            | TokenKind::FloatLiteral
+            | TokenKind::BooleanLiteral
+            | TokenKind::StringLiteral => {
+                let literal = token.literal.clone()?;
+
+                self.advance();
+
+                let span = self.make_span(&token, &token);
+                let id = self.new_node_id();
+
+                Some(Expr {
+                    id,
+                    span,
+                    kind: ExprKind::Literal(literal),
+                })
+            }
+
+            TokenKind::Identifier => {
+                self.advance();
+
+                let span = self.make_span(&token, &token);
+                let id = self.new_node_id();
+
+                Some(Expr {
+                    id,
+                    span,
+                    kind: ExprKind::Identifier(token.lexeme),
+                })
+            }
+
+            TokenKind::LeftParen => {
+                let start = self.advance().clone();
+
+                let expression = self.parse_expression()?;
+
+                let end = self.consume(TokenKind::RightParen, "Expected ')' after expression.")?;
+
+                let span = self.make_span(&start, &end);
+                let id = self.new_node_id();
+
+                Some(Expr {
+                    id,
+                    span,
+                    kind: ExprKind::Grouping(Box::new(expression)),
+                })
+            }
+
+            _ => {
+                self.report_error(
+                    "Expected an expression.".to_string(),
+                    vec![
+                        TokenKind::Integer,
+                        TokenKind::FloatLiteral,
+                        TokenKind::BooleanLiteral,
+                        TokenKind::StringLiteral,
+                        TokenKind::Identifier,
+                        TokenKind::LeftParen,
+                    ],
+                );
+
+                None
+            }
+        }
+    }
+
+    fn make_span(&self, start: &Token, end: &Token) -> Span {
+        Span::new(
+            Position {
+                line: start.line,
+                column: start.column,
+            },
+            Position {
+                line: end.line,
+                column: end.column + end.lexeme.chars().count(),
+            },
+        )
+    }
+
+    fn parse_binary_level(
+        &mut self,
+        next_level: fn(&mut Self) -> Option<Expr>,
+        operators: &[(TokenKind, BinaryOp)],
+    ) -> Option<Expr> {
+        let mut expression = next_level(self)?;
+
+        loop {
+            let operator = operators
+                .iter()
+                .find(|(kind, _)| self.check(kind))
+                .map(|(_, operator)| *operator);
+
+            let Some(operator) = operator else {
+                break;
+            };
+
+            self.advance();
+
+            let right = next_level(self)?;
+
+            expression = self.make_binary_expr(expression, operator, right);
+        }
+
+        Some(expression)
+    }
+
+    fn parse_logical_or(&mut self) -> Option<Expr> {
+        self.parse_binary_level(Self::parse_logical_and, &[(TokenKind::OrOr, BinaryOp::Or)])
+    }
+
+    fn parse_logical_and(&mut self) -> Option<Expr> {
+        self.parse_binary_level(Self::parse_equality, &[(TokenKind::AndAnd, BinaryOp::And)])
+    }
+
+    fn parse_equality(&mut self) -> Option<Expr> {
+        self.parse_binary_level(
+            Self::parse_comparison,
+            &[
+                (TokenKind::EqualEqual, BinaryOp::Equal),
+                (TokenKind::BangEqual, BinaryOp::NotEqual),
+            ],
+        )
+    }
+
+    fn parse_comparison(&mut self) -> Option<Expr> {
+        self.parse_binary_level(
+            Self::parse_term,
+            &[
+                (TokenKind::Less, BinaryOp::Less),
+                (TokenKind::Greater, BinaryOp::Greater),
+                (TokenKind::LessEqual, BinaryOp::LessEqual),
+                (TokenKind::GreaterEqual, BinaryOp::GreaterEqual),
+            ],
+        )
+    }
+
+    fn parse_term(&mut self) -> Option<Expr> {
+        self.parse_binary_level(
+            Self::parse_factor,
+            &[
+                (TokenKind::Plus, BinaryOp::Add),
+                (TokenKind::Minus, BinaryOp::Subtract),
+            ],
+        )
+    }
+
+    fn parse_factor(&mut self) -> Option<Expr> {
+        self.parse_binary_level(
+            Self::parse_unary,
+            &[
+                (TokenKind::Star, BinaryOp::Multiply),
+                (TokenKind::Slash, BinaryOp::Divide),
+                (TokenKind::Percent, BinaryOp::Modulo),
+            ],
+        )
+    }
+
+    fn parse_unary(&mut self) -> Option<Expr> {
+        let operator = if self.check(&TokenKind::Minus) {
+            Some(UnaryOp::Negate)
+        } else if self.check(&TokenKind::Bang) {
+            Some(UnaryOp::Not)
+        } else {
+            None
+        };
+
+        if let Some(operator) = operator {
+            let start = self.advance().clone();
+
+            let operand = self.parse_unary()?;
+
+            let span = Span::new(
+                Position {
+                    line: start.line,
+                    column: start.column,
+                },
+                operand.span.end,
+            );
+
+            let id = self.new_node_id();
+
+            return Some(Expr {
+                id,
+                span,
+                kind: ExprKind::Unary {
+                    operator,
+                    operand: Box::new(operand),
+                },
+            });
+        }
+
+        self.parse_primary()
+    }
+
+    fn make_binary_expr(&mut self, left: Expr, operator: BinaryOp, right: Expr) -> Expr {
+        let span = Span::new(left.span.start, right.span.end);
+
+        let id = self.new_node_id();
+
+        Expr {
+            id,
+            span,
+            kind: ExprKind::Binary {
+                left: Box::new(left),
+                operator,
+                right: Box::new(right),
+            },
+        }
+    }
+}

@@ -1,6 +1,10 @@
 mod lexer;
+mod parser;
 
+use std::fs::File;
+use std::io::{self, Write};
 use lexer::scanner::Scanner;
+use parser::Parser;
 
 fn main() {
     let source = match std::fs::read_to_string("test.nxs") {
@@ -10,28 +14,41 @@ fn main() {
             return;
         }
     };
+    let mut parser_file = File::create("parser.txt")
+        .expect("Failed to create parser.txt");
+    
+    let mut lexer_file = File::create("lexer.txt")
+        .expect("Failed to create lexer.txt");
 
     let mut scanner = Scanner::new(&source);
     let result = scanner.scan_tokens();
 
-    println!("========== TOKENS ==========");
+    writeln!(lexer_file, "========== TOKENS ==========").expect("Failed to write to lexer.txt");
 
     for token in &result.tokens {
-        println!("{:?}", token);
+        writeln!(lexer_file, "{:?}", token).expect("Failed to write token to lexer.txt");
     }
 
-    println!("\n========== LEXICAL ERRORS ==========");
+    writeln!(lexer_file, "\n========== LEXICAL ERRORS ==========").expect("Failed to write to lexer.txt");
 
     for error in &result.errors {
-        eprintln!("{}", error);
+        writeln!(lexer_file, "{}", error).expect("Failed to write error to lexer.txt");
     }
 
     if result.errors.is_empty() {
-        println!("\nLexical analysis completed successfully!");
+        writeln!(lexer_file, "\nLexical analysis completed successfully!").expect("Failed to write to lexer.txt");
     } else {
-        println!(
-            "\nLexical analysis completed with {} error(s).",
-            result.errors.len()
-        );
+        writeln!(lexer_file, "\nLexical analysis completed with {} error(s).", result.errors.len()).expect("Failed to write to lexer.txt");
+    }
+
+    let mut parser = Parser::new(result.tokens);
+
+    let program = parser.parse_program();
+
+     write!(parser_file, "{:#?}", program).expect("Failed to write to parser.txt");
+
+
+    for error in parser.errors() {
+        write!(parser_file, "{:#?}", error).expect("Failed to write error to parser.txt");
     }
 }

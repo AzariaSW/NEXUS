@@ -291,13 +291,13 @@ These rules are intentionally not assumed from the current token definitions.
 The following example demonstrates several lexical features:
 
 ```text
-let age = 20;
-let height = 1.75;
-let active = true;
-let message = "Hello\nNEXUS";
+let age: int = 20;
+let height: float = 1.75;
+let active: bool = true;
+let message: string = "Hello\nNEXUS";
 
 if age >= 18 {
-    print message;
+    print (message);
 }
 ```
 
