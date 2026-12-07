@@ -133,9 +133,32 @@ impl Parser {
             return self.parse_print_statement();
         }
 
+        if self.matches(&[TokenKind::LeftBrace]) {
+            return self.parse_block();
+        }
+
+        if self.matches(&[TokenKind::If]) {
+            return self.parse_if_statement();
+        }
+
+        if self.matches(&[TokenKind::While]) {
+            return self.parse_while_statement();
+        }
+
+        if self.check(&TokenKind::Identifier) {
+            return self.parse_assignment();
+        }
+
         self.report_error(
             "Expected a statement.".to_string(),
-            vec![TokenKind::Let, TokenKind::Print],
+            vec![
+                TokenKind::Let,
+                TokenKind::Print,
+                TokenKind::LeftBrace,
+                TokenKind::While,
+                TokenKind::If,
+                TokenKind::Identifier,
+            ],
         );
 
         None
@@ -144,10 +167,12 @@ impl Parser {
     // Skips invalid tokens until a safe statement boundary is found.
     fn synchronize(&mut self, statement_start: usize) {
         // Guarantee progress if the failed parser consumed nothing.
-        if self.current == statement_start && !self.is_at_end() {
-            if !self.check(&TokenKind::RightBrace) {
-                self.advance();
-            }
+        if self.current == statement_start
+            && !self.is_at_end()
+            && !self.check(&TokenKind::RightBrace)
+            && !self.check(&TokenKind::LeftBrace)
+        {
+            self.advance();
         }
 
         loop {
@@ -171,6 +196,7 @@ impl Parser {
                 || self.check(&TokenKind::If)
                 || self.check(&TokenKind::While)
                 || self.check(&TokenKind::Print)
+                || self.check(&TokenKind::LeftBrace)
             {
                 return;
             }
@@ -513,5 +539,153 @@ impl Parser {
                 right: Box::new(right),
             },
         }
+    }
+
+    fn parse_assignment(&mut self) -> Option<Stmt> {
+        let name = self.advance().clone();
+        let start = name.clone();
+
+        // =
+        self.consume(TokenKind::Assign, "Expected '=' after the variable name.")?;
+
+        // Value expression
+        let value = self.parse_expression()?;
+
+        // ;
+        let end = self.consume(TokenKind::Semicolon, "Expected ';' after assignment.")?;
+
+        let span = self.make_span(&start, &end);
+        let id = self.new_node_id();
+
+        Some(Stmt {
+            id,
+            span,
+            kind: StmtKind::Assignment {
+                name: name.lexeme,
+                value,
+            },
+        })
+    }
+
+    fn parse_block(&mut self) -> Option<Stmt> {
+        // The opening brace was already consumed.
+        let start = self.previous()?.clone();
+
+        let mut statements = Vec::new();
+
+        while !self.check(&TokenKind::RightBrace) && !self.is_at_end() {
+            let statement_start = self.current;
+
+            if let Some(statement) = self.parse_statement() {
+                statements.push(statement);
+            } else {
+                self.synchronize(statement_start);
+            }
+        }
+
+        // Consume the closing brace.
+        // If it is missing, report the error but preserve
+        // the statements successfully parsed inside the block.
+        let end = match self.consume(TokenKind::RightBrace, "Expected '}' after block.") {
+            Some(token) => token,
+            None => self.peek().clone(),
+        };
+
+        let span = self.make_span(&start, &end);
+        let id = self.new_node_id();
+
+        Some(Stmt {
+            id,
+            span,
+            kind: StmtKind::Block { statements },
+        })
+    }
+
+    fn parse_if_statement(&mut self) -> Option<Stmt> {
+        let start = self.previous()?.clone();
+
+        // Consume '('
+        self.consume(TokenKind::LeftParen, "Expected '(' after 'if'.")?;
+
+        // Parse condition
+        let condition = self.parse_expression()?;
+
+        // Consume ')'
+        self.consume(TokenKind::RightParen, "Expected ')' after if condition.")?;
+
+        // Parse then block
+        self.consume(TokenKind::LeftBrace, "Expected '{' before if body.")?;
+
+        let then_branch = Box::new(self.parse_block()?);
+
+        // Parse optional else block
+        let else_branch = if self.matches(&[TokenKind::Else]) {
+            self.consume(TokenKind::LeftBrace, "Expected '{' before else body.")?;
+
+            Some(Box::new(self.parse_block()?))
+        } else {
+            None
+        };
+
+        // Determine the end of the entire if statement.
+        let end = else_branch
+            .as_ref()
+            .map(|branch| branch.span.end)
+            .unwrap_or(then_branch.span.end);
+
+        let span = Span::new(
+            Position {
+                line: start.line,
+                column: start.column,
+            },
+            end,
+        );
+
+        let id = self.new_node_id();
+
+        Some(Stmt {
+            id,
+            span,
+            kind: StmtKind::If {
+                condition,
+                then_branch,
+                else_branch,
+            },
+        })
+    }
+
+    fn parse_while_statement(&mut self) -> Option<Stmt> {
+        let start = self.previous()?.clone();
+
+        // Consume '('
+        self.consume(TokenKind::LeftParen, "Expected '(' after 'while'.")?;
+
+        // Parse condition
+        let condition = self.parse_expression()?;
+
+        // Consume ')'
+        self.consume(TokenKind::RightParen, "Expected ')' after while condition.")?;
+
+        // Consume '{'
+        self.consume(TokenKind::LeftBrace, "Expected '{' before while body.")?;
+
+        // Parse loop body
+        let body = Box::new(self.parse_block()?);
+
+        let span = Span::new(
+            Position {
+                line: start.line,
+                column: start.column,
+            },
+            body.span.end,
+        );
+
+        let id = self.new_node_id();
+
+        Some(Stmt {
+            id,
+            span,
+            kind: StmtKind::While { condition, body },
+        })
     }
 }
