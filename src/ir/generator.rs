@@ -4,7 +4,7 @@ use crate::semantic::analyzer::SemanticResult;
 
 use super::error::IrError;
 use super::instruction::{InstructionKind, IrInstruction, SourceInfo};
-use super::operand::{Operand, Place, TempId};
+use super::operand::{LabelId, Operand, Place, TempId};
 use super::program::{IrGenerationResult, IrProgram};
 
 /// Converts AST expressions into Three-Address Code.
@@ -12,6 +12,7 @@ pub struct IrGenerator<'a> {
     semantic: &'a SemanticResult,
     program: IrProgram,
     next_temp_id: u32,
+    next_label_id: u32,
 }
 
 impl<'a> IrGenerator<'a> {
@@ -20,7 +21,19 @@ impl<'a> IrGenerator<'a> {
             semantic,
             program: IrProgram::default(),
             next_temp_id: 0,
+            next_label_id: 0,
         }
+    }
+
+    fn create_label(&mut self, statement: &Stmt) -> Result<LabelId, IrError> {
+        let label = LabelId(self.next_label_id);
+
+        self.next_label_id = self
+            .next_label_id
+            .checked_add(1)
+            .ok_or_else(|| IrError::new("Label ID limit exceeded", statement.id, statement.span))?;
+
+        Ok(label)
     }
 
     /// Generates IR for every top-level statement.
@@ -45,6 +58,7 @@ impl<'a> IrGenerator<'a> {
     pub fn generate_statement(&mut self, statement: &Stmt) -> Result<(), IrError> {
         let instruction_count = self.program.instructions.len();
         let previous_temp_id = self.next_temp_id;
+        let previous_label_id = self.next_label_id;
 
         match self.generate_statement_inner(statement) {
             Ok(()) => Ok(()),
@@ -56,6 +70,7 @@ impl<'a> IrGenerator<'a> {
                     .retain(|temp_id, _| temp_id.0 < previous_temp_id);
 
                 self.next_temp_id = previous_temp_id;
+                self.next_label_id = previous_label_id;
 
                 Err(error)
             }
@@ -131,12 +146,104 @@ impl<'a> IrGenerator<'a> {
             }
 
             // We'll implement these when we introduce control-flow IR.
-            StmtKind::If { .. } | StmtKind::While { .. } | StmtKind::Block { .. } => {
-                return Err(IrError::new(
-                    "This statement type is not supported by IR generation yet",
+            StmtKind::If {
+                condition,
+                then_branch,
+                else_branch,
+            } => {
+                let condition = self.generate_expression(condition)?;
+
+                let else_label = self.create_label(statement)?;
+                let end_label = self.create_label(statement)?;
+
+                // If the condition is false, skip the then branch.
+                self.emit(
                     statement.id,
                     statement.span,
-                ));
+                    InstructionKind::JumpIfFalse {
+                        condition,
+                        target: else_label,
+                    },
+                );
+
+                self.generate_statement(then_branch)?;
+
+                if let Some(else_branch) = else_branch {
+                    // Skip the else branch after executing the then branch.
+                    self.emit(
+                        statement.id,
+                        statement.span,
+                        InstructionKind::Jump { target: end_label },
+                    );
+
+                    self.emit(
+                        statement.id,
+                        statement.span,
+                        InstructionKind::Label(else_label),
+                    );
+
+                    self.generate_statement(else_branch)?;
+
+                    self.emit(
+                        statement.id,
+                        statement.span,
+                        InstructionKind::Label(end_label),
+                    );
+                } else {
+                    // No else branch: false condition jumps directly to the end.
+                    self.emit(
+                        statement.id,
+                        statement.span,
+                        InstructionKind::Label(else_label),
+                    );
+                }
+            }
+
+            StmtKind::While { condition, body } => {
+                let start_label = self.create_label(statement)?;
+                let end_label = self.create_label(statement)?;
+
+                // Mark the beginning of the loop.
+                self.emit(
+                    statement.id,
+                    statement.span,
+                    InstructionKind::Label(start_label),
+                );
+
+                // Re-evaluate the condition on every iteration.
+                let condition = self.generate_expression(condition)?;
+
+                self.emit(
+                    statement.id,
+                    statement.span,
+                    InstructionKind::JumpIfFalse {
+                        condition,
+                        target: end_label,
+                    },
+                );
+
+                self.generate_statement(body)?;
+
+                // Return to the beginning of the loop.
+                self.emit(
+                    statement.id,
+                    statement.span,
+                    InstructionKind::Jump {
+                        target: start_label,
+                    },
+                );
+
+                self.emit(
+                    statement.id,
+                    statement.span,
+                    InstructionKind::Label(end_label),
+                );
+            }
+
+            StmtKind::Block { statements } => {
+                for nested_statement in statements {
+                    self.generate_statement(nested_statement)?;
+                }
             }
         }
 
@@ -555,6 +662,155 @@ mod tests {
             InstructionKind::Print {
                 value: Operand::Constant(Literal::Integer(100)),
             }
+        ));
+    }
+
+    #[test]
+    fn test_if_else_generates_conditional_jumps() {
+        let statement = Stmt {
+            id: NodeId(10),
+            span: test_span(),
+            kind: StmtKind::If {
+                condition: literal(1, 1),
+                then_branch: Box::new(Stmt {
+                    id: NodeId(11),
+                    span: test_span(),
+                    kind: StmtKind::Print {
+                        expression: literal(2, 10),
+                    },
+                }),
+                else_branch: Some(Box::new(Stmt {
+                    id: NodeId(12),
+                    span: test_span(),
+                    kind: StmtKind::Print {
+                        expression: literal(3, 20),
+                    },
+                })),
+            },
+        };
+
+        let semantic = semantic_result(HashMap::new());
+
+        let result = IrGenerator::new(&semantic).generate_program(&Program {
+            statements: vec![statement],
+        });
+
+        assert!(result.errors.is_empty());
+
+        let instructions = &result.program.instructions;
+
+        assert_eq!(instructions.len(), 6);
+
+        assert!(matches!(
+            instructions[0].kind,
+            InstructionKind::JumpIfFalse { .. }
+        ));
+
+        assert!(matches!(
+            instructions[1].kind,
+            InstructionKind::Print { .. }
+        ));
+
+        assert!(matches!(instructions[2].kind, InstructionKind::Jump { .. }));
+
+        assert!(matches!(instructions[3].kind, InstructionKind::Label(_)));
+
+        assert!(matches!(
+            instructions[4].kind,
+            InstructionKind::Print { .. }
+        ));
+
+        assert!(matches!(instructions[5].kind, InstructionKind::Label(_)));
+    }
+
+    #[test]
+    fn test_while_generates_loop_jumps() {
+        let statement = Stmt {
+            id: NodeId(10),
+            span: test_span(),
+            kind: StmtKind::While {
+                condition: literal(1, 1),
+                body: Box::new(Stmt {
+                    id: NodeId(11),
+                    span: test_span(),
+                    kind: StmtKind::Print {
+                        expression: literal(2, 10),
+                    },
+                }),
+            },
+        };
+
+        let semantic = semantic_result(HashMap::new());
+
+        let result = IrGenerator::new(&semantic).generate_program(&Program {
+            statements: vec![statement],
+        });
+
+        assert!(result.errors.is_empty());
+
+        let instructions = &result.program.instructions;
+
+        assert_eq!(instructions.len(), 5);
+
+        assert!(matches!(instructions[0].kind, InstructionKind::Label(_)));
+
+        assert!(matches!(
+            instructions[1].kind,
+            InstructionKind::JumpIfFalse { .. }
+        ));
+
+        assert!(matches!(
+            instructions[2].kind,
+            InstructionKind::Print { .. }
+        ));
+
+        assert!(matches!(instructions[3].kind, InstructionKind::Jump { .. }));
+
+        assert!(matches!(instructions[4].kind, InstructionKind::Label(_)));
+    }
+
+    #[test]
+    fn test_block_generates_nested_statements() {
+        let statement = Stmt {
+            id: NodeId(10),
+            span: test_span(),
+            kind: StmtKind::Block {
+                statements: vec![
+                    Stmt {
+                        id: NodeId(11),
+                        span: test_span(),
+                        kind: StmtKind::Print {
+                            expression: literal(1, 10),
+                        },
+                    },
+                    Stmt {
+                        id: NodeId(12),
+                        span: test_span(),
+                        kind: StmtKind::Print {
+                            expression: literal(2, 20),
+                        },
+                    },
+                ],
+            },
+        };
+
+        let semantic = semantic_result(HashMap::new());
+
+        let result = IrGenerator::new(&semantic).generate_program(&Program {
+            statements: vec![statement],
+        });
+
+        assert!(result.errors.is_empty());
+        assert_eq!(result.program.instructions.len(), 2);
+
+        assert!(matches!(
+            result.program.instructions[0].kind,
+            InstructionKind::Print { .. }
+        ));
+
+        assert!(matches!(
+            result.program.instructions[1].kind,
+            InstructionKind::Print { .. }
         ));
     }
 }
