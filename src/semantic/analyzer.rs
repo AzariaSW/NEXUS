@@ -17,6 +17,7 @@ use super::types::{SemanticType, TypeError};
 pub struct SemanticResult {
     pub expression_types: HashMap<NodeId, SemanticType>,
     pub resolved_symbols: HashMap<NodeId, SymbolId>,
+    pub declared_symbols: HashMap<NodeId, SymbolId>,
     pub symbols: Vec<Symbol>,
     pub scopes: Vec<Scope>,
     pub events: Vec<SemanticEvent>,
@@ -31,6 +32,7 @@ pub struct Analyzer {
     symbol_table: SymbolTable,
     expression_types: HashMap<NodeId, SemanticType>,
     resolved_symbols: HashMap<NodeId, SymbolId>,
+    declared_symbols: HashMap<NodeId, SymbolId>,
     events: Vec<SemanticEvent>,
     errors: Vec<SemanticError>,
 }
@@ -41,6 +43,7 @@ impl Analyzer {
             symbol_table: SymbolTable::new(),
             expression_types: HashMap::new(),
             resolved_symbols: HashMap::new(),
+            declared_symbols: HashMap::new(),
             events: Vec::new(),
             errors: Vec::new(),
         }
@@ -58,6 +61,7 @@ impl Analyzer {
         SemanticResult {
             expression_types: self.expression_types,
             resolved_symbols: self.resolved_symbols,
+            declared_symbols: self.declared_symbols,
             symbols: self.symbol_table.symbols().to_vec(),
             scopes: self.symbol_table.scopes().to_vec(),
             events: self.events,
@@ -237,6 +241,8 @@ impl Analyzer {
             .declare(name.to_string(), expected, statement.span.clone())
         {
             Ok(symbol_id) => {
+                self.declared_symbols.insert(statement.id, symbol_id);
+
                 self.events.push(SemanticEvent::VariableDeclared {
                     symbol_id,
                     name: name.to_string(),
@@ -758,5 +764,29 @@ mod tests {
         let result = Analyzer::new().analyze(&program);
 
         assert_eq!(result.errors.len(), 2);
+    }
+
+    #[test]
+    fn test_declaration_symbol_mapping() {
+        let program = Program {
+            statements: vec![declaration(
+                0,
+                "age",
+                Type::Int,
+                literal_expr(1, Literal::Integer(20)),
+            )],
+        };
+
+        let result = Analyzer::new().analyze(&program);
+
+        assert!(result.errors.is_empty());
+
+        let symbol_id = result
+            .declared_symbols
+            .get(&NodeId(0))
+            .expect("Declaration should have a symbol mapping");
+
+        assert_eq!(*symbol_id, result.symbols[0].id);
+        assert_eq!(result.symbols[0].name, "age");
     }
 }

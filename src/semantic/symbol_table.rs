@@ -52,7 +52,7 @@ impl SymbolTable {
     pub fn enter_scope(&mut self) -> ScopeId {
         let new_id = ScopeId(self.scopes.len() as u32);
 
-        let mut new_scope = Scope::new(new_id, Some(self.current_scope));
+        let new_scope = Scope::new(new_id, Some(self.current_scope));
 
         self.scopes[self.current_scope.0 as usize]
             .children

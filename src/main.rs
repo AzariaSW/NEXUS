@@ -1,4 +1,3 @@
-
 mod ir;
 mod lexer;
 mod parser;
@@ -6,6 +5,7 @@ mod semantic;
 
 use ir::formatter::format_program;
 use ir::generator::IrGenerator;
+use ir::validator::IrValidator;
 use lexer::scanner::Scanner;
 use parser::Parser;
 use semantic::analyzer::Analyzer;
@@ -30,17 +30,13 @@ fn main() {
     // CREATE REPORT FILES
     // --------------------------------------------------------
 
-    let mut lexer_file =
-        File::create("lexer.txt").expect("Failed to create lexer.txt");
+    let mut lexer_file = File::create("lexer.txt").expect("Failed to create lexer.txt");
 
-    let mut parser_file =
-        File::create("parser.txt").expect("Failed to create parser.txt");
+    let mut parser_file = File::create("parser.txt").expect("Failed to create parser.txt");
 
-    let mut semantic_file =
-        File::create("semantic.txt").expect("Failed to create semantic.txt");
+    let mut semantic_file = File::create("semantic.txt").expect("Failed to create semantic.txt");
 
-    let mut ir_file =
-        File::create("ir.txt").expect("Failed to create ir.txt");
+    let mut ir_file = File::create("ir.txt").expect("Failed to create ir.txt");
 
     writeln!(ir_file, "========== INTERMEDIATE REPRESENTATION ==========")
         .expect("Failed to write to ir.txt");
@@ -52,20 +48,17 @@ fn main() {
     let mut scanner = Scanner::new(&source);
     let scan_result = scanner.scan_tokens();
 
-    writeln!(lexer_file, "========== TOKENS ==========")
-        .expect("Failed to write to lexer.txt");
+    writeln!(lexer_file, "========== TOKENS ==========").expect("Failed to write to lexer.txt");
 
     for token in &scan_result.tokens {
-        writeln!(lexer_file, "{:?}", token)
-            .expect("Failed to write token");
+        writeln!(lexer_file, "{:?}", token).expect("Failed to write token");
     }
 
     writeln!(lexer_file, "\n========== LEXICAL ERRORS ==========")
         .expect("Failed to write to lexer.txt");
 
     for error in &scan_result.errors {
-        writeln!(lexer_file, "{}", error)
-            .expect("Failed to write lexical error");
+        writeln!(lexer_file, "{}", error).expect("Failed to write lexical error");
     }
 
     let lexical_error_count = scan_result.errors.len();
@@ -92,8 +85,7 @@ fn main() {
     writeln!(parser_file, "========== ABSTRACT SYNTAX TREE ==========")
         .expect("Failed to write to parser.txt");
 
-    writeln!(parser_file, "{:#?}", program)
-        .expect("Failed to write AST");
+    writeln!(parser_file, "{:#?}", program).expect("Failed to write AST");
 
     writeln!(parser_file, "\n========== PARSER ERRORS ==========")
         .expect("Failed to write to parser.txt");
@@ -101,8 +93,7 @@ fn main() {
     let parser_error_count = parser.errors().len();
 
     for error in parser.errors() {
-        writeln!(parser_file, "{:#?}", error)
-            .expect("Failed to write parser error");
+        writeln!(parser_file, "{:#?}", error).expect("Failed to write parser error");
     }
 
     if parser_error_count == 0 {
@@ -128,8 +119,7 @@ fn main() {
         writeln!(semantic_file, "Semantic analysis skipped.")
             .expect("Failed to write to semantic.txt");
 
-        writeln!(ir_file, "IR generation skipped.")
-            .expect("Failed to write to ir.txt");
+        writeln!(ir_file, "IR generation skipped.").expect("Failed to write to ir.txt");
 
         if lexical_error_count > 0 {
             writeln!(
@@ -139,11 +129,8 @@ fn main() {
             )
             .expect("Failed to write to semantic.txt");
 
-            writeln!(
-                ir_file,
-                "Reason: lexical analysis failed."
-            )
-            .expect("Failed to write to ir.txt");
+            writeln!(ir_file, "Reason: lexical analysis failed.")
+                .expect("Failed to write to ir.txt");
         }
 
         if parser_error_count > 0 {
@@ -154,11 +141,8 @@ fn main() {
             )
             .expect("Failed to write to semantic.txt");
 
-            writeln!(
-                ir_file,
-                "Reason: syntax analysis failed."
-            )
-            .expect("Failed to write to ir.txt");
+            writeln!(ir_file, "Reason: syntax analysis failed.")
+                .expect("Failed to write to ir.txt");
         }
 
         println!("Semantic analysis skipped due to earlier errors.");
@@ -205,9 +189,7 @@ fn main() {
             writeln!(
                 semantic_file,
                 "Scope {:?} | Parent: {:?} | Children: {:?}",
-                scope.id,
-                scope.parent,
-                scope.children
+                scope.id, scope.parent, scope.children
             )
             .expect("Failed to write scope");
         }
@@ -219,8 +201,7 @@ fn main() {
         writeln!(semantic_file, "\n========== EXPRESSION TYPES ==========")
             .expect("Failed to write to semantic.txt");
 
-        let mut expression_types: Vec<_> =
-            result.expression_types.iter().collect();
+        let mut expression_types: Vec<_> = result.expression_types.iter().collect();
 
         expression_types.sort_by_key(|(node_id, _)| node_id.0);
 
@@ -236,8 +217,7 @@ fn main() {
         writeln!(semantic_file, "\n========== RESOLVED REFERENCES ==========")
             .expect("Failed to write to semantic.txt");
 
-        let mut resolved_symbols: Vec<_> =
-            result.resolved_symbols.iter().collect();
+        let mut resolved_symbols: Vec<_> = result.resolved_symbols.iter().collect();
 
         resolved_symbols.sort_by_key(|(node_id, _)| node_id.0);
 
@@ -245,8 +225,7 @@ fn main() {
             writeln!(
                 semantic_file,
                 "Node {:?} -> Symbol {:?}",
-                node_id,
-                symbol_id
+                node_id, symbol_id
             )
             .expect("Failed to write resolved symbol");
         }
@@ -259,8 +238,7 @@ fn main() {
             .expect("Failed to write to semantic.txt");
 
         for event in &result.events {
-            writeln!(semantic_file, "{:#?}", event)
-                .expect("Failed to write semantic event");
+            writeln!(semantic_file, "{:#?}", event).expect("Failed to write semantic event");
         }
 
         // ----------------------------------------------------
@@ -274,10 +252,7 @@ fn main() {
             writeln!(
                 semantic_file,
                 "Line {}, Column {} | Node {:?} | {}",
-                error.span.start.line,
-                error.span.start.column,
-                error.node_id,
-                error
+                error.span.start.line, error.span.start.column, error.node_id, error
             )
             .expect("Failed to write semantic error");
         }
@@ -318,23 +293,20 @@ fn main() {
 
             println!("IR generation skipped due to semantic errors.");
         } else {
-            let ir_result =
-                IrGenerator::new(&result).generate_program(&program);
+            let ir_result = IrGenerator::new(&result).generate_program(&program);
 
             writeln!(ir_file, "\n========== THREE-ADDRESS CODE ==========")
                 .expect("Failed to write to ir.txt");
 
             let formatted_ir = format_program(&ir_result.program);
 
-            write!(ir_file, "{}", formatted_ir)
-                .expect("Failed to write generated TAC");
+            write!(ir_file, "{}", formatted_ir).expect("Failed to write generated TAC");
 
             writeln!(ir_file, "\n========== IR GENERATION ERRORS ==========")
                 .expect("Failed to write to ir.txt");
 
             for error in &ir_result.errors {
-                writeln!(ir_file, "{}", error)
-                    .expect("Failed to write IR error");
+                writeln!(ir_file, "{}", error).expect("Failed to write IR error");
             }
 
             if ir_result.errors.is_empty() {
@@ -354,6 +326,48 @@ fn main() {
                     "IR generation completed with {} error(s).",
                     ir_result.errors.len()
                 );
+            }
+
+            // ----------------------------------------------------
+            // IR VALIDATION
+            // ----------------------------------------------------
+
+            writeln!(ir_file, "\n========== IR VALIDATION ==========")
+                .expect("Failed to write to ir.txt");
+
+            if ir_result.errors.is_empty() {
+                let validation_errors = IrValidator::validate(&ir_result.program, &result);
+
+                for error in &validation_errors {
+                    writeln!(ir_file, "{}", error).expect("Failed to write IR validation error");
+                }
+
+                if validation_errors.is_empty() {
+                    writeln!(ir_file, "IR validation completed successfully!")
+                        .expect("Failed to write validation summary");
+
+                    println!("IR validation completed successfully!");
+                } else {
+                    writeln!(
+                        ir_file,
+                        "IR validation completed with {} error(s).",
+                        validation_errors.len()
+                    )
+                    .expect("Failed to write validation summary");
+
+                    println!(
+                        "IR validation completed with {} error(s).",
+                        validation_errors.len()
+                    );
+                }
+            } else {
+                writeln!(
+                    ir_file,
+                    "IR validation skipped because IR generation failed."
+                )
+                .expect("Failed to write validation summary");
+
+                println!("IR validation skipped due to IR generation errors.");
             }
         }
     }
