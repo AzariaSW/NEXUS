@@ -28,6 +28,43 @@ fn parse_valid(source: &str) -> crate::parser::ast::Program {
     program
 }
 
+fn assert_assignment_desugars_to(
+    source: &str,
+    expected_operator: BinaryOp,
+    expected_value: Literal,
+) {
+    let program = parse_valid(source);
+
+    assert_eq!(program.statements.len(), 2);
+
+    let StmtKind::Assignment { name, value } = &program.statements[1].kind else {
+        panic!("Expected an assignment statement.");
+    };
+
+    assert_eq!(name, "x");
+
+    let ExprKind::Binary {
+        left,
+        operator,
+        right,
+    } = &value.kind
+    else {
+        panic!("Expected a binary expression as the assignment value.");
+    };
+
+    assert!(matches!(
+        &left.kind,
+        ExprKind::Identifier(name) if name == "x"
+    ));
+
+    assert_eq!(*operator, expected_operator);
+
+    assert!(matches!(
+        &right.kind,
+        ExprKind::Literal(value) if value == &expected_value
+    ));
+}
+
 fn assert_has_errors(source: &str) -> (crate::parser::ast::Program, Vec<ParseError>) {
     let (program, errors) = parse_source(source);
 
@@ -957,24 +994,26 @@ fn test_parser_reaches_end_after_errors() {
 }
 
 #[test]
-fn test_compound_assignment_not_yet_supported() {
-    let (_, errors) = assert_has_errors("let x: int = 10; x += 5;");
-
-    assert!(!errors.is_empty());
+fn test_compound_assignment() {
+    assert_assignment_desugars_to(
+        "let x: int = 10; x += 5;",
+        BinaryOp::Add,
+        Literal::Integer(5),
+    );
 }
 
 #[test]
-fn test_increment_not_yet_supported() {
-    let (_, errors) = assert_has_errors("let x: int = 10; x++;");
-
-    assert!(!errors.is_empty());
+fn test_increment() {
+    assert_assignment_desugars_to("let x: int = 10; x++;", BinaryOp::Add, Literal::Integer(1));
 }
 
 #[test]
-fn test_decrement_not_yet_supported() {
-    let (_, errors) = assert_has_errors("let x: int = 10; x--;");
-
-    assert!(!errors.is_empty());
+fn test_decrement() {
+    assert_assignment_desugars_to(
+        "let x: int = 10; x--;",
+        BinaryOp::Subtract,
+        Literal::Integer(1),
+    );
 }
 
 #[test]

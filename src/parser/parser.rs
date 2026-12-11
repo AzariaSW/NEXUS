@@ -355,11 +355,7 @@ impl Parser {
                 let span = self.make_span(&token, &token);
                 let id = self.new_node_id();
 
-                Some(Expr {
-                    id,
-                    span,
-                    kind: ExprKind::Identifier(token.lexeme),
-                })
+                Some(self.make_identifier_expr(&token))
             }
 
             TokenKind::LeftParen => {
@@ -394,6 +390,17 @@ impl Parser {
 
                 None
             }
+        }
+    }
+
+    fn make_identifier_expr(&mut self, token: &Token) -> Expr {
+        let span = self.make_span(token, token);
+        let id = self.new_node_id();
+
+        Expr {
+            id,
+            span,
+            kind: ExprKind::Identifier(token.lexeme.clone()),
         }
     }
 
@@ -545,13 +552,73 @@ impl Parser {
         let name = self.advance().clone();
         let start = name.clone();
 
-        // =
-        self.consume(TokenKind::Assign, "Expected '=' after the variable name.")?;
+        let value = match self.peek().kind {
+            // Normal assignment: x = 10;
+            TokenKind::Assign => {
+                self.advance();
+                self.parse_expression()?
+            }
 
-        // Value expression
-        let value = self.parse_expression()?;
+            // Compound assignment: x += 10;
+            TokenKind::PlusEqual
+            | TokenKind::MinusEqual
+            | TokenKind::StarEqual
+            | TokenKind::SlashEqual
+            | TokenKind::PercentEqual => {
+                let operator = match self.advance().kind {
+                    TokenKind::PlusEqual => BinaryOp::Add,
+                    TokenKind::MinusEqual => BinaryOp::Subtract,
+                    TokenKind::StarEqual => BinaryOp::Multiply,
+                    TokenKind::SlashEqual => BinaryOp::Divide,
+                    TokenKind::PercentEqual => BinaryOp::Modulo,
+                    _ => unreachable!(),
+                };
 
-        // ;
+                let left = self.make_identifier_expr(&name);
+                let right = self.parse_expression()?;
+
+                self.make_binary_expr(left, operator, right)
+            }
+
+            // Increment/decrement: x++; or x--;
+            TokenKind::PlusPlus | TokenKind::MinusMinus => {
+                let operator = match self.advance().kind {
+                    TokenKind::PlusPlus => BinaryOp::Add,
+                    TokenKind::MinusMinus => BinaryOp::Subtract,
+                    _ => unreachable!(),
+                };
+
+                let left = self.make_identifier_expr(&name);
+
+                let one = Expr {
+                    id: self.new_node_id(),
+                    span: self.make_span(&name, &name),
+                    kind: ExprKind::Literal(Literal::Integer(1)),
+                };
+
+                self.make_binary_expr(left, operator, one)
+            }
+
+            // Invalid assignment operator
+            _ => {
+                self.report_error(
+                    "Expected an assignment operator after the variable name.".to_string(),
+                    vec![
+                        TokenKind::Assign,
+                        TokenKind::PlusEqual,
+                        TokenKind::MinusEqual,
+                        TokenKind::StarEqual,
+                        TokenKind::SlashEqual,
+                        TokenKind::PercentEqual,
+                        TokenKind::PlusPlus,
+                        TokenKind::MinusMinus,
+                    ],
+                );
+
+                return None;
+            }
+        };
+
         let end = self.consume(TokenKind::Semicolon, "Expected ';' after assignment.")?;
 
         let span = self.make_span(&start, &end);
