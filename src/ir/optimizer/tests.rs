@@ -1,6 +1,7 @@
 use crate::ir::instruction::{InstructionKind, IrInstruction, SourceInfo};
 use crate::ir::operand::{Operand, Place, TempId};
 use crate::ir::optimizer::constant_folding::fold_constants;
+use crate::ir::optimizer::constant_propagation::propagate_constants;
 use crate::ir::program::IrProgram;
 use crate::lexer::token::Literal;
 use crate::parser::ast::{BinaryOp, NodeId, Position, Span, UnaryOp};
@@ -334,4 +335,307 @@ fn preserves_source_information_and_temporary_type() {
         program.temporary_types.get(&TempId(0)),
         Some(&SemanticType::Int)
     );
+}
+
+// ------------------------------------------------------------
+// CONSTANT PROPAGATION
+// ------------------------------------------------------------
+
+#[test]
+fn propagates_direct_temporary_value() {
+    let mut program = IrProgram::default();
+
+    // t0 = 10
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Move {
+            destination: Place::Temporary(TempId(0)),
+            source: Operand::Constant(Literal::Integer(10)),
+        },
+        source: test_source(),
+    });
+
+    // t1 = t0
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Move {
+            destination: Place::Temporary(TempId(1)),
+            source: Operand::Temporary(TempId(0)),
+        },
+        source: test_source(),
+    });
+
+    assert_eq!(propagate_constants(&mut program), 1);
+
+    assert_eq!(
+        program.instructions[1].kind,
+        InstructionKind::Move {
+            destination: Place::Temporary(TempId(1)),
+            source: Operand::Constant(Literal::Integer(10)),
+        }
+    );
+}
+
+#[test]
+fn propagates_temporary_value_into_binary_instruction() {
+    let mut program = IrProgram::default();
+
+    // t0 = 10
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Move {
+            destination: Place::Temporary(TempId(0)),
+            source: Operand::Constant(Literal::Integer(10)),
+        },
+        source: test_source(),
+    });
+
+    // t1 = t0 + 5
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Binary {
+            destination: TempId(1),
+            left: Operand::Temporary(TempId(0)),
+            operator: BinaryOp::Add,
+            right: Operand::Constant(Literal::Integer(5)),
+        },
+        source: test_source(),
+    });
+
+    assert_eq!(propagate_constants(&mut program), 1);
+
+    assert_eq!(
+        program.instructions[1].kind,
+        InstructionKind::Binary {
+            destination: TempId(1),
+            left: Operand::Constant(Literal::Integer(10)),
+            operator: BinaryOp::Add,
+            right: Operand::Constant(Literal::Integer(5)),
+        }
+    );
+}
+
+#[test]
+fn propagates_multiple_uses_of_same_temporary() {
+    let mut program = IrProgram::default();
+
+    // t0 = 7
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Move {
+            destination: Place::Temporary(TempId(0)),
+            source: Operand::Constant(Literal::Integer(7)),
+        },
+        source: test_source(),
+    });
+
+    // print t0
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Print {
+            value: Operand::Temporary(TempId(0)),
+        },
+        source: test_source(),
+    });
+
+    // print t0 again
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Print {
+            value: Operand::Temporary(TempId(0)),
+        },
+        source: test_source(),
+    });
+
+    assert_eq!(propagate_constants(&mut program), 2);
+
+    for index in 1..=2 {
+        assert_eq!(
+            program.instructions[index].kind,
+            InstructionKind::Print {
+                value: Operand::Constant(Literal::Integer(7)),
+            }
+        );
+    }
+}
+
+#[test]
+fn does_not_propagate_unknown_temporary() {
+    let mut program = IrProgram::default();
+
+    // t1 = t0 + 5, but t0 has no known value.
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Binary {
+            destination: TempId(1),
+            left: Operand::Temporary(TempId(0)),
+            operator: BinaryOp::Add,
+            right: Operand::Constant(Literal::Integer(5)),
+        },
+        source: test_source(),
+    });
+
+    assert_eq!(propagate_constants(&mut program), 0);
+
+    assert!(matches!(
+        program.instructions[0].kind,
+        InstructionKind::Binary {
+            left: Operand::Temporary(TempId(0)),
+            ..
+        }
+    ));
+}
+
+#[test]
+fn does_not_propagate_across_label() {
+    let mut program = IrProgram::default();
+
+    // t0 = 10
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Move {
+            destination: Place::Temporary(TempId(0)),
+            source: Operand::Constant(Literal::Integer(10)),
+        },
+        source: test_source(),
+    });
+
+    // label L0
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Label(crate::ir::operand::LabelId(0)),
+        source: test_source(),
+    });
+
+    // print t0
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Print {
+            value: Operand::Temporary(TempId(0)),
+        },
+        source: test_source(),
+    });
+
+    assert_eq!(propagate_constants(&mut program), 0);
+
+    assert!(matches!(
+        program.instructions[2].kind,
+        InstructionKind::Print {
+            value: Operand::Temporary(TempId(0)),
+        }
+    ));
+}
+
+#[test]
+fn does_not_propagate_across_jump() {
+    let mut program = IrProgram::default();
+
+    // t0 = 10
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Move {
+            destination: Place::Temporary(TempId(0)),
+            source: Operand::Constant(Literal::Integer(10)),
+        },
+        source: test_source(),
+    });
+
+    // jump L0
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Jump {
+            target: crate::ir::operand::LabelId(0),
+        },
+        source: test_source(),
+    });
+
+    // print t0
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Print {
+            value: Operand::Temporary(TempId(0)),
+        },
+        source: test_source(),
+    });
+
+    assert_eq!(propagate_constants(&mut program), 0);
+
+    assert!(matches!(
+        program.instructions[2].kind,
+        InstructionKind::Print {
+            value: Operand::Temporary(TempId(0)),
+        }
+    ));
+}
+
+#[test]
+fn preserves_source_information_and_temporary_types_during_propagation() {
+    use crate::semantic::types::SemanticType;
+
+    let source = test_source();
+    let mut program = IrProgram::default();
+
+    program.temporary_types.insert(TempId(0), SemanticType::Int);
+    program.temporary_types.insert(TempId(1), SemanticType::Int);
+
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Move {
+            destination: Place::Temporary(TempId(0)),
+            source: Operand::Constant(Literal::Integer(42)),
+        },
+        source,
+    });
+
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Move {
+            destination: Place::Temporary(TempId(1)),
+            source: Operand::Temporary(TempId(0)),
+        },
+        source,
+    });
+
+    assert_eq!(propagate_constants(&mut program), 1);
+
+    assert_eq!(program.instructions[1].source, source);
+    assert_eq!(
+        program.temporary_types.get(&TempId(0)),
+        Some(&SemanticType::Int)
+    );
+    assert_eq!(
+        program.temporary_types.get(&TempId(1)),
+        Some(&SemanticType::Int)
+    );
+}
+
+
+#[test]
+fn optimization_pipeline_propagates_then_folds_constants() {
+    use crate::ir::optimizer::optimize;
+
+    let mut program = IrProgram::default();
+
+    // t0 = 10
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Move {
+            destination: Place::Temporary(TempId(0)),
+            source: Operand::Constant(Literal::Integer(10)),
+        },
+        source: test_source(),
+    });
+
+    // t1 = t0 + 5
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Binary {
+            destination: TempId(1),
+            left: Operand::Temporary(TempId(0)),
+            operator: BinaryOp::Add,
+            right: Operand::Constant(Literal::Integer(5)),
+        },
+        source: test_source(),
+    });
+
+    // t2 = t1 * 2
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Binary {
+            destination: TempId(2),
+            left: Operand::Temporary(TempId(1)),
+            operator: BinaryOp::Multiply,
+            right: Operand::Constant(Literal::Integer(2)),
+        },
+        source: test_source(),
+    });
+
+    let stats = optimize(&mut program);
+
+    assert!(stats.constant_propagation > 0);
+    assert!(stats.constant_folding > 0);
+
+    assert_folded(&program, 1, TempId(1), Literal::Integer(15));
+    assert_folded(&program, 2, TempId(2), Literal::Integer(30));
 }

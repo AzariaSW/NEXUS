@@ -306,6 +306,11 @@ fn main() {
                 optimization_stats.constant_folding
             );
 
+            println!(
+                "Constant propagation: {} operand(s) replaced",
+                optimization_stats.constant_propagation
+            );
+            
             let formatted_ir = format_program(&ir_result.program);
 
             write!(ir_file, "{}", formatted_ir).expect("Failed to write generated TAC");
