@@ -3,6 +3,7 @@ mod lexer;
 mod parser;
 mod semantic;
 
+use crate::ir::optimizer::optimize;
 use ir::formatter::format_program;
 use ir::generator::IrGenerator;
 use ir::validator::IrValidator;
@@ -293,10 +294,17 @@ fn main() {
 
             println!("IR generation skipped due to semantic errors.");
         } else {
-            let ir_result = IrGenerator::new(&result).generate_program(&program);
+            let mut ir_result = IrGenerator::new(&result).generate_program(&program);
 
             writeln!(ir_file, "\n========== THREE-ADDRESS CODE ==========")
                 .expect("Failed to write to ir.txt");
+
+            let optimization_stats = optimize(&mut ir_result.program);
+
+            println!(
+                "Constant folding: {} instruction(s) optimized",
+                optimization_stats.constant_folding
+            );
 
             let formatted_ir = format_program(&ir_result.program);
 
