@@ -1,11 +1,11 @@
-use crate::parser::ast::{Expr, ExprKind, NodeId};
+use crate::parser::ast::{Expr, ExprKind, NodeId, Program, Stmt, StmtKind};
 
 use crate::semantic::analyzer::SemanticResult;
 
 use super::error::IrError;
 use super::instruction::{InstructionKind, IrInstruction, SourceInfo};
-use super::operand::{Operand, TempId};
-use super::program::IrProgram;
+use super::operand::{Operand, Place, TempId};
+use super::program::{IrGenerationResult, IrProgram};
 
 /// Converts AST expressions into Three-Address Code.
 pub struct IrGenerator<'a> {
@@ -21,6 +21,126 @@ impl<'a> IrGenerator<'a> {
             program: IrProgram::default(),
             next_temp_id: 0,
         }
+    }
+
+    /// Generates IR for every top-level statement.
+    /// A failed statement is recorded as an error, and generation continues.
+    pub fn generate_program(mut self, program: &Program) -> IrGenerationResult {
+        let mut errors = Vec::new();
+
+        for statement in &program.statements {
+            if let Err(error) = self.generate_statement(statement) {
+                errors.push(error);
+            }
+        }
+
+        IrGenerationResult {
+            program: self.program,
+            errors,
+        }
+    }
+
+    /// Generates IR for one statement.
+    /// If generation fails, all changes made by that statement are rolled back.
+    pub fn generate_statement(&mut self, statement: &Stmt) -> Result<(), IrError> {
+        let instruction_count = self.program.instructions.len();
+        let previous_temp_id = self.next_temp_id;
+
+        match self.generate_statement_inner(statement) {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                self.program.instructions.truncate(instruction_count);
+
+                self.program
+                    .temporary_types
+                    .retain(|temp_id, _| temp_id.0 < previous_temp_id);
+
+                self.next_temp_id = previous_temp_id;
+
+                Err(error)
+            }
+        }
+    }
+
+    fn generate_statement_inner(&mut self, statement: &Stmt) -> Result<(), IrError> {
+        match &statement.kind {
+            StmtKind::VariableDeclaration { initializer, .. } => {
+                // Generate the initializer first.
+                let source = self.generate_expression(initializer)?;
+
+                // Find the SymbolId assigned to this declaration.
+                let symbol_id = self
+                    .semantic
+                    .declared_symbols
+                    .get(&statement.id)
+                    .copied()
+                    .ok_or_else(|| {
+                        IrError::new(
+                            "Missing declared symbol for variable declaration",
+                            statement.id,
+                            statement.span,
+                        )
+                    })?;
+
+                self.emit(
+                    statement.id,
+                    statement.span,
+                    InstructionKind::Move {
+                        destination: Place::Variable(symbol_id),
+                        source,
+                    },
+                );
+            }
+
+            StmtKind::Assignment { value, .. } => {
+                // Generate the right-hand side first.
+                let source = self.generate_expression(value)?;
+
+                // Resolve the variable being assigned.
+                let symbol_id = self
+                    .semantic
+                    .resolved_symbols
+                    .get(&statement.id)
+                    .copied()
+                    .ok_or_else(|| {
+                        IrError::new(
+                            "Missing resolved symbol for assignment",
+                            statement.id,
+                            statement.span,
+                        )
+                    })?;
+
+                self.emit(
+                    statement.id,
+                    statement.span,
+                    InstructionKind::Move {
+                        destination: Place::Variable(symbol_id),
+                        source,
+                    },
+                );
+            }
+
+            StmtKind::Print { expression } => {
+                let value = self.generate_expression(expression)?;
+
+                self.emit(
+                    statement.id,
+                    statement.span,
+                    InstructionKind::Print { value },
+                );
+            }
+
+            // We'll implement these when we introduce control-flow IR.
+            StmtKind::If { .. } | StmtKind::While { .. } | StmtKind::Block { .. } => {
+                return Err(IrError::new(
+                    "This statement type is not supported by IR generation yet",
+                    statement.id,
+                    statement.span,
+                ));
+            }
+        }
+
+        Ok(())
     }
 
     /// Generates IR for one expression.
@@ -162,8 +282,11 @@ mod tests {
     use std::collections::HashMap;
 
     use crate::lexer::token::Literal;
-    use crate::parser::ast::{BinaryOp, Expr, ExprKind, NodeId, Position, Span};
+    use crate::parser::ast::{
+        BinaryOp, Expr, ExprKind, NodeId, Position, Span, Stmt, StmtKind, Type,
+    };
     use crate::semantic::analyzer::SemanticResult;
+    use crate::semantic::symbol_table::SymbolId;
     use crate::semantic::types::SemanticType;
 
     fn test_span() -> Span {
@@ -306,5 +429,132 @@ mod tests {
         assert!(generator.program.instructions.is_empty());
         assert!(generator.program.temporary_types.is_empty());
         assert_eq!(generator.next_temp_id, 0);
+    }
+
+    #[test]
+    fn test_variable_declaration_generates_move() {
+        let statement = Stmt {
+            id: NodeId(10),
+            span: test_span(),
+            kind: StmtKind::VariableDeclaration {
+                name: "x".to_string(),
+                var_type: Type::Int,
+                initializer: literal(1, 42),
+            },
+        };
+
+        let mut semantic = semantic_result(HashMap::new());
+        semantic.declared_symbols.insert(NodeId(10), SymbolId(5));
+
+        let result = IrGenerator::new(&semantic).generate_program(&Program {
+            statements: vec![statement],
+        });
+
+        assert!(result.errors.is_empty());
+        assert_eq!(result.program.instructions.len(), 1);
+
+        assert!(matches!(
+            result.program.instructions[0].kind,
+            InstructionKind::Move {
+                destination: Place::Variable(SymbolId(5)),
+                source: Operand::Constant(Literal::Integer(42)),
+            }
+        ));
+    }
+
+    #[test]
+    fn test_assignment_generates_move() {
+        let statement = Stmt {
+            id: NodeId(10),
+            span: test_span(),
+            kind: StmtKind::Assignment {
+                name: "x".to_string(),
+                value: literal(1, 25),
+            },
+        };
+
+        let mut semantic = semantic_result(HashMap::new());
+        semantic.resolved_symbols.insert(NodeId(10), SymbolId(5));
+
+        let result = IrGenerator::new(&semantic).generate_program(&Program {
+            statements: vec![statement],
+        });
+
+        assert!(result.errors.is_empty());
+        assert_eq!(result.program.instructions.len(), 1);
+
+        assert!(matches!(
+            result.program.instructions[0].kind,
+            InstructionKind::Move {
+                destination: Place::Variable(SymbolId(5)),
+                source: Operand::Constant(Literal::Integer(25)),
+            }
+        ));
+    }
+
+    #[test]
+    fn test_print_generates_print_instruction() {
+        let statement = Stmt {
+            id: NodeId(10),
+            span: test_span(),
+            kind: StmtKind::Print {
+                expression: literal(1, 100),
+            },
+        };
+
+        let semantic = semantic_result(HashMap::new());
+
+        let result = IrGenerator::new(&semantic).generate_program(&Program {
+            statements: vec![statement],
+        });
+
+        assert!(result.errors.is_empty());
+        assert_eq!(result.program.instructions.len(), 1);
+
+        assert!(matches!(
+            result.program.instructions[0].kind,
+            InstructionKind::Print {
+                value: Operand::Constant(Literal::Integer(100)),
+            }
+        ));
+    }
+
+    #[test]
+    fn test_generation_continues_after_statement_error() {
+        let invalid_declaration = Stmt {
+            id: NodeId(10),
+            span: test_span(),
+            kind: StmtKind::VariableDeclaration {
+                name: "x".to_string(),
+                var_type: Type::Int,
+                initializer: literal(1, 42),
+            },
+        };
+
+        let valid_print = Stmt {
+            id: NodeId(20),
+            span: test_span(),
+            kind: StmtKind::Print {
+                expression: literal(2, 100),
+            },
+        };
+
+        let semantic = semantic_result(HashMap::new());
+
+        let result = IrGenerator::new(&semantic).generate_program(&Program {
+            statements: vec![invalid_declaration, valid_print],
+        });
+
+        assert_eq!(result.errors.len(), 1);
+
+        // Only the valid print instruction should remain.
+        assert_eq!(result.program.instructions.len(), 1);
+
+        assert!(matches!(
+            result.program.instructions[0].kind,
+            InstructionKind::Print {
+                value: Operand::Constant(Literal::Integer(100)),
+            }
+        ));
     }
 }
