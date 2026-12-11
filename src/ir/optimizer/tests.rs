@@ -593,7 +593,6 @@ fn preserves_source_information_and_temporary_types_during_propagation() {
     );
 }
 
-
 #[test]
 fn optimization_pipeline_propagates_then_folds_constants() {
     use crate::ir::optimizer::optimize;
@@ -631,11 +630,25 @@ fn optimization_pipeline_propagates_then_folds_constants() {
         source: test_source(),
     });
 
+    // print t2
+    program.instructions.push(IrInstruction {
+        kind: InstructionKind::Print {
+            value: Operand::Temporary(TempId(2)),
+        },
+        source: test_source(),
+    });
+
     let stats = optimize(&mut program);
 
     assert!(stats.constant_propagation > 0);
     assert!(stats.constant_folding > 0);
 
-    assert_folded(&program, 1, TempId(1), Literal::Integer(15));
-    assert_folded(&program, 2, TempId(2), Literal::Integer(30));
+    assert_eq!(program.instructions.len(), 1);
+
+    assert_eq!(
+        program.instructions[0].kind,
+        InstructionKind::Print {
+            value: Operand::Constant(Literal::Integer(30)),
+        }
+    );
 }

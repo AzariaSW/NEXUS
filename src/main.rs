@@ -310,6 +310,11 @@ fn main() {
                 "Constant propagation: {} operand(s) replaced",
                 optimization_stats.constant_propagation
             );
+
+            println!(
+                "Dead code elimination: {} instruction(s) removed",
+                optimization_stats.dead_code_elimination
+            );
             
             let formatted_ir = format_program(&ir_result.program);
 
