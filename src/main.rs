@@ -1,6 +1,7 @@
 mod lexer;
 mod parser;
 mod semantic;
+mod ir;
 
 use lexer::scanner::Scanner;
 use parser::Parser;
