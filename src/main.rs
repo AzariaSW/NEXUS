@@ -296,29 +296,19 @@ fn main() {
         } else {
             let mut ir_result = IrGenerator::new(&result).generate_program(&program);
 
-            writeln!(ir_file, "\n========== THREE-ADDRESS CODE ==========")
-                .expect("Failed to write to ir.txt");
+            // ----------------------------------------------------
+            // IR GENERATION
+            // ----------------------------------------------------
 
-            let optimization_stats = optimize(&mut ir_result.program);
+            writeln!(
+                ir_file,
+                "\n========== GENERATED THREE-ADDRESS CODE =========="
+            )
+            .expect("Failed to write to ir.txt");
 
-            println!(
-                "Constant folding: {} instruction(s) optimized",
-                optimization_stats.constant_folding
-            );
+            let generated_ir = format_program(&ir_result.program);
 
-            println!(
-                "Constant propagation: {} operand(s) replaced",
-                optimization_stats.constant_propagation
-            );
-
-            println!(
-                "Dead code elimination: {} instruction(s) removed",
-                optimization_stats.dead_code_elimination
-            );
-            
-            let formatted_ir = format_program(&ir_result.program);
-
-            write!(ir_file, "{}", formatted_ir).expect("Failed to write generated TAC");
+            write!(ir_file, "{}", generated_ir).expect("Failed to write generated TAC");
 
             writeln!(ir_file, "\n========== IR GENERATION ERRORS ==========")
                 .expect("Failed to write to ir.txt");
@@ -327,12 +317,7 @@ fn main() {
                 writeln!(ir_file, "{}", error).expect("Failed to write IR error");
             }
 
-            if ir_result.errors.is_empty() {
-                writeln!(ir_file, "\nIR generation completed successfully!")
-                    .expect("Failed to write IR summary");
-
-                println!("IR generation completed successfully!");
-            } else {
+            if !ir_result.errors.is_empty() {
                 writeln!(
                     ir_file,
                     "\nIR generation completed with {} error(s).",
@@ -344,48 +329,140 @@ fn main() {
                     "IR generation completed with {} error(s).",
                     ir_result.errors.len()
                 );
-            }
 
-            // ----------------------------------------------------
-            // IR VALIDATION
-            // ----------------------------------------------------
+                println!("IR validation and optimization skipped.");
+            } else {
+                writeln!(ir_file, "\nIR generation completed successfully!")
+                    .expect("Failed to write IR summary");
 
-            writeln!(ir_file, "\n========== IR VALIDATION ==========")
-                .expect("Failed to write to ir.txt");
+                println!("IR generation completed successfully!");
 
-            if ir_result.errors.is_empty() {
-                let validation_errors = IrValidator::validate(&ir_result.program, &result);
+                // ------------------------------------------------
+                // VALIDATE GENERATED IR
+                // ------------------------------------------------
 
-                for error in &validation_errors {
-                    writeln!(ir_file, "{}", error).expect("Failed to write IR validation error");
+                writeln!(ir_file, "\n========== INITIAL IR VALIDATION ==========")
+                    .expect("Failed to write to ir.txt");
+
+                let initial_validation_errors = IrValidator::validate(&ir_result.program, &result);
+
+                for error in &initial_validation_errors {
+                    writeln!(ir_file, "{}", error).expect("Failed to write validation error");
                 }
 
-                if validation_errors.is_empty() {
-                    writeln!(ir_file, "IR validation completed successfully!")
-                        .expect("Failed to write validation summary");
-
-                    println!("IR validation completed successfully!");
-                } else {
+                if !initial_validation_errors.is_empty() {
                     writeln!(
                         ir_file,
-                        "IR validation completed with {} error(s).",
-                        validation_errors.len()
+                        "\nInitial IR validation failed with {} error(s).",
+                        initial_validation_errors.len()
                     )
                     .expect("Failed to write validation summary");
 
                     println!(
-                        "IR validation completed with {} error(s).",
-                        validation_errors.len()
+                        "Initial IR validation failed with {} error(s).",
+                        initial_validation_errors.len()
                     );
-                }
-            } else {
-                writeln!(
-                    ir_file,
-                    "IR validation skipped because IR generation failed."
-                )
-                .expect("Failed to write validation summary");
 
-                println!("IR validation skipped due to IR generation errors.");
+                    println!("IR optimization skipped.");
+                } else {
+                    writeln!(ir_file, "Initial IR validation completed successfully!")
+                        .expect("Failed to write validation summary");
+
+                    println!("Initial IR validation completed successfully!");
+
+                    // --------------------------------------------
+                    // IR OPTIMIZATION
+                    // --------------------------------------------
+
+                    let optimization_stats = optimize(&mut ir_result.program);
+
+                    writeln!(ir_file, "\n========== OPTIMIZATION SUMMARY ==========")
+                        .expect("Failed to write optimization summary");
+
+                    writeln!(
+                        ir_file,
+                        "Constant folding: {} instruction(s) optimized",
+                        optimization_stats.constant_folding
+                    )
+                    .expect("Failed to write optimization statistics");
+
+                    writeln!(
+                        ir_file,
+                        "Constant propagation: {} operand(s) replaced",
+                        optimization_stats.constant_propagation
+                    )
+                    .expect("Failed to write optimization statistics");
+
+                    writeln!(
+                        ir_file,
+                        "Dead code elimination: {} instruction(s) removed",
+                        optimization_stats.dead_code_elimination
+                    )
+                    .expect("Failed to write optimization statistics");
+
+                    println!(
+                        "Constant folding: {} instruction(s) optimized",
+                        optimization_stats.constant_folding
+                    );
+
+                    println!(
+                        "Constant propagation: {} operand(s) replaced",
+                        optimization_stats.constant_propagation
+                    );
+
+                    println!(
+                        "Dead code elimination: {} instruction(s) removed",
+                        optimization_stats.dead_code_elimination
+                    );
+
+                    // --------------------------------------------
+                    // OUTPUT OPTIMIZED IR
+                    // --------------------------------------------
+
+                    writeln!(
+                        ir_file,
+                        "\n========== OPTIMIZED THREE-ADDRESS CODE =========="
+                    )
+                    .expect("Failed to write optimized IR heading");
+
+                    let optimized_ir = format_program(&ir_result.program);
+
+                    write!(ir_file, "{}", optimized_ir).expect("Failed to write optimized IR");
+
+                    // --------------------------------------------
+                    // VALIDATE OPTIMIZED IR
+                    // --------------------------------------------
+
+                    writeln!(ir_file, "\n========== OPTIMIZED IR VALIDATION ==========")
+                        .expect("Failed to write optimized validation heading");
+
+                    let optimized_validation_errors =
+                        IrValidator::validate(&ir_result.program, &result);
+
+                    for error in &optimized_validation_errors {
+                        writeln!(ir_file, "{}", error)
+                            .expect("Failed to write optimized validation error");
+                    }
+
+                    if optimized_validation_errors.is_empty() {
+                        writeln!(ir_file, "Optimized IR validation completed successfully!")
+                            .expect("Failed to write optimized validation summary");
+
+                        println!("Optimized IR validation completed successfully!");
+                    } else {
+                        writeln!(
+                            ir_file,
+                            "Optimized IR validation failed with {} error(s).",
+                            optimized_validation_errors.len()
+                        )
+                        .expect("Failed to write optimized validation summary");
+
+                        println!(
+                            "Optimized IR validation failed with {} error(s).",
+                            optimized_validation_errors.len()
+                        );
+                    }
+                }
             }
         }
     }

@@ -339,7 +339,7 @@ impl Parser {
 
                 self.advance();
 
-                let span = self.make_span(&token, &token);
+                let span: Span = self.make_span(&token, &token);
                 let id = self.new_node_id();
 
                 Some(Expr {
@@ -351,10 +351,6 @@ impl Parser {
 
             TokenKind::Identifier => {
                 self.advance();
-
-                let span = self.make_span(&token, &token);
-                let id = self.new_node_id();
-
                 Some(self.make_identifier_expr(&token))
             }
 
