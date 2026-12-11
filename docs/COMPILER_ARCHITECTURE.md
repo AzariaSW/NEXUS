@@ -40,7 +40,7 @@ flowchart TD
     H --> I["Program Output"]
 ```
 
-The first three stages are implemented. The remaining stages are planned.
+Lexical analysis, syntax analysis, semantic analysis, TAC generation, IR validation, and IR optimization are implemented. Bytecode generation and virtual-machine execution are planned.
 
 ### 2.1 Lexical Analysis
 
@@ -153,39 +153,67 @@ The semantic analyzer is responsible for detecting these problems.
 
 ### 2.4 Intermediate Representation
 
+**Status: Implemented**
+
+The compiler translates the semantically validated AST into an intermediate representation using Three-Address Code (TAC).
+
+The IR uses structured instructions rather than formatted text. Its instruction kinds include:
+
+- `Move`: Copies an operand into a variable or temporary destination.
+- `Unary`: Applies a unary operation.
+- `Binary`: Applies a binary operation.
+- `Print`: Represents output of an operand.
+- `Label`: Marks a control-flow destination.
+- `Jump`: Performs an unconditional jump.
+- `JumpIfFalse`: Performs a conditional jump when its condition is false.
+
+Operands represent constants, variables identified by `SymbolId`, or temporaries identified by `TempId`. Control-flow destinations use `LabelId`. The IR program also stores semantic types for generated temporaries.
+
+The generator supports declarations, assignments, print statements, conditionals, loops, blocks, literals, identifiers, unary expressions, binary expressions, and grouping expressions. It uses semantic analysis results to resolve variables to symbol IDs.
+
+IR generation collects errors. Statement-level recovery prevents a failed statement from leaving partially generated instructions or temporary metadata behind.
+
+### 2.5 IR Validation
+
+**Status: Implemented**
+
+Generated IR is validated before optimization, and optimized IR is validated again afterward.
+
+The validator checks:
+
+- Duplicate labels and unresolved jump targets.
+- Temporary use-before-definition.
+- Duplicate temporary definitions.
+- Missing type metadata for defined temporaries.
+- Variable references that do not correspond to symbols in the semantic result.
+
+Validation errors retain the relevant instruction index and source information. The validator uses the semantic result to verify variable references.
+
+### 2.6 Code Optimization
+
+**Status: Implemented**
+
+The optimizer operates directly on structured IR instructions and repeats its passes until an iteration produces no further changes.
+
+The implemented passes are:
+
+- **Constant folding:** Evaluates supported unary and binary operations when their operands are constants. Operations that would overflow, divide by zero, or produce a non-finite floating-point result are left unfurled.
+- **Constant propagation:** Replaces known temporary values with constants within straight-line instruction regions. Propagation is conservatively cleared at labels and jump instructions so values are not assumed across control-flow boundaries.
+- **Dead code elimination:** Removes unused temporary-producing instructions. It preserves output, variable assignments, labels, and jumps.
+
+The optimizer records the number of changes made by each pass. IR validation is performed both before and after optimization.
+
+The current constant propagation pass tracks temporary values, not values stored in variable slots. Therefore, constants assigned to variables are not necessarily propagated into later expressions. This is a current optimization limitation, not an IR validation failure.
+
+### 2.7 Bytecode Generation
+
 **Status: Planned**
 
-The compiler is intended to translate the semantically validated AST into an intermediate representation using Three-Address Code (TAC).
-
-TAC will provide a simpler representation of operations and expressions, making subsequent optimization and code generation easier.
-
-The TAC representation and its translation algorithms have not yet been implemented.
-
-### 2.5 Code Optimization
-
-**Status: Planned**
-
-The optimization stage will improve the intermediate representation while preserving program behavior.
-
-Potential techniques to evaluate include:
-
-- Constant folding.
-- Constant propagation.
-- Dead code elimination.
-- Common subexpression elimination.
-- Algebraic simplification.
-
-The specific algorithms and their implementation details have not yet been selected.
-
-### 2.6 Bytecode Generation
-
-**Status: Planned**
-
-The compiler will translate the intermediate representation into instructions for the NEXUS virtual machine.
+The compiler will translate the validated and optimized intermediate representation into instructions for the NEXUS virtual machine.
 
 The bytecode format, instruction set, and operand representation will be specified during implementation.
 
-### 2.7 Virtual Machine
+### 2.8 Virtual Machine
 
 **Status: Planned**
 
@@ -568,7 +596,7 @@ They provide a trace of semantic analysis and can support future compiler visual
 
 **Status: Implemented**
 
-The compiler's main driver coordinates the implemented front-end stages.
+The compiler's main driver coordinates the implemented compiler stages.
 
 The current entry point reads the source program from `test.nxs`.
 
@@ -584,6 +612,10 @@ The driver performs the following operations:
 6. Checks whether lexical and syntax errors occurred.
 7. Runs semantic analysis only when both earlier stages have no errors.
 8. Generates the semantic report when semantic analysis runs.
+9. Generates TAC when semantic analysis completes without errors.
+10. Validates the generated IR before optimization.
+11. Optimizes valid IR and validates the optimized IR again.
+12. Writes the IR, diagnostics, validation results, and optimization statistics to `ir.txt`.
 
 The current flow is:
 
@@ -603,11 +635,12 @@ flowchart TD
 
 The current implementation generates three report files:
 
-| File           | Contents                                                                                      |
-| -------------- | --------------------------------------------------------------------------------------------- |
-| `lexer.txt`    | Recognized tokens and lexical diagnostics                                                     |
-| `parser.txt`   | Parsing results and syntax diagnostics                                                        |
-| `semantic.txt` | Symbol table, scopes, expression types, resolved references, events, and semantic diagnostics |
+| File           | Contents                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `lexer.txt`    | Recognized tokens and lexical diagnostics.                                                                                      |
+| `parser.txt`   | Parsing results and syntax diagnostics.                                                                                         |
+| `semantic.txt` | Symbol table, scopes, expression types, resolved references, events, and semantic diagnostics.                                 |
+| `ir.txt`       | Generated TAC, IR-generation diagnostics, initial and optimized validation results, and optimization statistics.               |
 
 The semantic report includes:
 
@@ -621,66 +654,38 @@ The semantic report includes:
 
 If lexical or syntax errors occur, semantic analysis is skipped. The semantic report explains why the stage was skipped.
 
-### 8.3 Analysis Versus Execution
+### 8.3 Compilation Versus Execution
 
-The current compiler performs front-end analysis and generates reports.
+The current compiler performs front-end analysis, generates TAC, validates the IR, and applies the implemented optimization passes.
 
 It does not yet:
 
-- Generate TAC.
-- Optimize programs.
 - Generate bytecode.
-- Execute NEXUS programs.
+- Execute NEXUS programs in a virtual machine.
 
-The output of `print` statements is therefore not produced by a NEXUS runtime at this stage. The reports describe the program's analysis results.
+The output of `print` statements is represented as IR instructions; it is not yet produced by executing a NEXUS program in a runtime environment.
 
 ---
 
 ## 9. Three-Address Code
 
-**Status: Planned**
+**Status: Implemented**
 
-Three-Address Code (TAC) is the intended intermediate representation.
+The TAC representation and generation process are described in [Section 2.4](#24-intermediate-representation). The formatter converts the structured IR into readable three-address instructions for `ir.txt`.
 
-A typical TAC instruction has at most three addresses: two operands and a destination.
+For example, a source expression such as `a + b` is represented using an explicit temporary before its result is assigned or used. Control flow is represented using labels and jump instructions.
 
-For example, the expression:
-
-```text
-a = b + c * d
-```
-
-could be represented as:
-
-```text
-t1 = c * d
-t2 = b + t1
-a = t2
-```
-
-This representation makes operations explicit and simplifies later optimization and code generation.
-
-The example is illustrative. TAC generation has not yet been implemented.
+The formatter is a reporting facility; optimization and validation operate on the structured IR, not on formatted text.
 
 ---
 
 ## 10. Code Optimization
 
-**Status: Planned**
+**Status: Implemented**
 
-The optimization stage will operate on the intermediate representation.
+The implemented optimization passes and their behavior are described in [Section 2.6](#26-code-optimization).
 
-Potential techniques to evaluate include:
-
-- Constant folding.
-- Constant propagation.
-- Dead code elimination.
-- Common subexpression elimination.
-- Algebraic simplification.
-
-No optimization pass has been implemented yet.
-
----
+The optimizer runs constant folding, constant propagation, and dead code elimination repeatedly until the passes reach a fixed point (an iteration in which none of the passes makes a change).
 
 ## 11. Bytecode Instruction Set
 
@@ -786,9 +791,13 @@ The semantic result therefore contains the variable symbol, resolved identifier 
 
 No semantic errors are expected for this example.
 
+### Intermediate Representation
+
+For a source program that passes semantic analysis, the compiler generates TAC instructions. The IR is validated before optimization, optimized, and validated again. The exact generated instructions depend on the source program and its resolved symbol IDs.
+
 ### Later Stages
 
-TAC generation, optimization, bytecode generation, and virtual-machine execution will be implemented in later stages.
+Bytecode generation and virtual-machine execution will be implemented in later stages.
 
 ---
 
@@ -849,6 +858,9 @@ Integration tests verify that:
 - Semantic analysis runs when earlier stages succeed.
 - Semantic analysis is skipped when lexical or syntax errors occur.
 - Semantic reports contain the expected symbols, scopes, expression types, references, events, and diagnostics.
+- IR generation produces the expected instructions for supported statements and expressions.
+- Initial and optimized IR validation accept well-formed generated programs.
+- Optimization preserves required control-flow instructions and observable operations.
 
 Unit tests and integration tests are both important: unit tests isolate individual components, while integration tests verify that the components work together.
 
