@@ -2,15 +2,31 @@
 
 ## 1. Introduction
 
-NEXUS is a multi-stage compiler project implemented in Rust. Its intended goal is to transform NEXUS source programs into executable instructions for a custom virtual machine.
+NEXUS is a multi-stage compiler project implemented in Rust. Its long-term goal is to transform NEXUS source programs into executable instructions for a custom virtual machine.
 
-The compiler is being developed incrementally. The lexical analyzer and syntax analyzer are implemented and tested. Semantic analysis, intermediate representation, optimization, bytecode generation, and the virtual machine remain future stages.
+The compiler is being developed incrementally. Its current implementation includes:
 
-This document distinguishes implemented components from planned architecture.
+- Lexical analysis.
+- Syntax analysis.
+- Abstract Syntax Tree (AST) construction.
+- Semantic analysis.
+- Symbol table and scope management.
+- Compiler report generation.
+
+The following stages are planned:
+
+- Three-Address Code (TAC) generation.
+- Code optimization.
+- Bytecode generation.
+- Virtual machine implementation and execution.
+
+This document describes the architecture as it currently exists. Planned components are clearly distinguished from implemented ones.
+
+---
 
 ## 2. Compiler Pipeline
 
-The intended compiler pipeline is:
+The intended complete compiler pipeline is:
 
 ```mermaid
 flowchart TD
@@ -23,6 +39,8 @@ flowchart TD
     G --> H["NEXUS Virtual Machine"]
     H --> I["Program Output"]
 ```
+
+The first three stages are implemented. The remaining stages are planned.
 
 ### 2.1 Lexical Analysis
 
@@ -50,7 +68,12 @@ src/
     └── error.rs
 ```
 
-The scanner returns a `ScanResult` containing the token sequence and collected lexical errors.
+The scanner returns a `ScanResult` containing:
+
+- `tokens`: The sequence of recognized tokens.
+- `errors`: The lexical errors collected during scanning.
+
+The scanner attempts to continue after an error when recovery is possible.
 
 ### 2.2 Syntax Analysis
 
@@ -58,7 +81,7 @@ The scanner returns a `ScanResult` containing the token sequence and collected l
 
 The parser receives tokens from the lexer, checks their grammatical structure, and constructs an Abstract Syntax Tree (AST).
 
-The implementation is a handwritten recursive-descent parser using one-token lookahead. It does not perform semantic checks.
+The implementation is a handwritten recursive-descent parser using one-token lookahead.
 
 Main implementation files:
 
@@ -87,13 +110,15 @@ Current parser capabilities:
 
 The parser returns a `Program` AST. Parse errors are available separately from the parser.
 
+The parser does not perform name resolution or type checking.
+
 ### 2.3 Semantic Analysis
 
-**Status: Planned**
+**Status: Implemented**
 
-Semantic analysis will validate whether a syntactically valid program follows NEXUS language rules.
+Semantic analysis validates whether a syntactically valid program follows the rules of the NEXUS language.
 
-Planned responsibilities include:
+Responsibilities:
 
 - Variable declaration checks.
 - Identifier resolution.
@@ -101,17 +126,40 @@ Planned responsibilities include:
 - Duplicate declaration detection.
 - Type checking.
 - Expression and operator type compatibility.
-- Validation of semantic constraints.
+- Assignment validation.
+- Boolean condition validation.
+- Semantic error collection.
+- Recording semantic analysis events.
+
+Main implementation files:
+
+```text
+src/
+└── semantic/
+    ├── mod.rs
+    ├── types.rs
+    ├── scope.rs
+    ├── symbol_table.rs
+    ├── error.rs
+    ├── events.rs
+    └── analyzer.rs
+```
+
+The analyzer traverses the AST and produces a `SemanticResult` containing semantic information and collected errors.
 
 The parser intentionally accepts some programs that may later fail semantic analysis. For example, it can construct an AST for a declaration whose initializer has a different type from the declared variable type, or for a reference to an undeclared identifier.
+
+The semantic analyzer is responsible for detecting these problems.
 
 ### 2.4 Intermediate Representation
 
 **Status: Planned**
 
-The compiler is intended to translate the validated AST into an intermediate representation using Three-Address Code (TAC).
+The compiler is intended to translate the semantically validated AST into an intermediate representation using Three-Address Code (TAC).
 
 TAC will provide a simpler representation of operations and expressions, making subsequent optimization and code generation easier.
+
+The TAC representation and its translation algorithms have not yet been implemented.
 
 ### 2.5 Code Optimization
 
@@ -143,7 +191,11 @@ The bytecode format, instruction set, and operand representation will be specifi
 
 The virtual machine will execute generated NEXUS bytecode.
 
-The project direction is to use a custom stack-based virtual machine with variables stored in numbered slots. The detailed memory model, instruction execution mechanism, and runtime behavior still need to be designed and implemented.
+The project direction is to use a custom stack-based virtual machine with variables stored in numbered slots.
+
+The detailed memory model, instruction execution mechanism, and runtime behavior still need to be designed and implemented.
+
+---
 
 ## 3. Lexer Architecture
 
@@ -155,9 +207,9 @@ The token system is defined in `src/lexer/token.rs`.
 
 It contains:
 
-- `TokenKind`: token categories.
-- `Literal`: interpreted literal values.
-- `Token`: an individual token.
+- `TokenKind`: Token categories.
+- `Literal`: Interpreted literal values.
+- `Token`: An individual token.
 
 Each token stores its kind, original lexeme, optional literal value, and source line and column.
 
@@ -165,9 +217,16 @@ Each token stores its kind, original lexeme, optional literal value, and source 
 
 The scanner is implemented in `src/lexer/scanner.rs`.
 
-It maintains the source characters, token start and current indices, current line and column, and token-start line and column.
+It maintains:
+
+- Source characters.
+- Token start and current indices.
+- Current line and column.
+- Token-start line and column.
 
 The scanner uses helper methods to recognize lexical elements and produce tokens.
+
+Its scanning result contains both recognized tokens and collected lexical errors.
 
 ### 3.3 Lexical Error System
 
@@ -179,13 +238,19 @@ The error system is implemented in `src/lexer/error.rs`.
 - `line`
 - `column`
 
-The scanner collects errors and continues scanning when recovery is possible. Its result contains both tokens and lexical errors.
+The scanner collects errors and continues scanning when recovery is possible.
+
+This allows multiple lexical problems to be reported during one scanning operation rather than stopping at the first error.
+
+---
 
 ## 4. Parser Architecture
 
 ### 4.1 Parsing Strategy
 
-The parser is a handwritten recursive-descent parser with one-token lookahead. Each grammar production is implemented by a corresponding parsing method or expression-precedence level.
+The parser is a handwritten recursive-descent parser with one-token lookahead.
+
+Each grammar production is implemented by a corresponding parsing method or expression-precedence level.
 
 The parser receives the lexer's token vector. It ensures that an EOF token is present, then advances through the token sequence while constructing AST nodes.
 
@@ -216,23 +281,29 @@ Expressions are parsed through precedence levels. From highest to lowest, the cu
 
 Primary expressions include literals, identifiers, and parenthesized expressions.
 
+The parser uses a shared binary-expression parsing approach for precedence levels, constructing nested expression nodes according to operator precedence and associativity.
+
 ### 4.4 Abstract Syntax Tree
 
 The AST is defined in `src/parser/ast.rs`. It represents program structure independently of source formatting.
 
 The principal structures are:
 
-- `Program`: top-level statements.
-- `Stmt` / `StmtKind`: statement nodes.
-- `Expr` / `ExprKind`: expression nodes.
+- `Program`: Top-level statements.
+- `Stmt` / `StmtKind`: Statement nodes.
+- `Expr` / `ExprKind`: Expression nodes.
 - `Type`: `Int`, `Float`, `Bool`, and `String`.
-- `UnaryOp` and `BinaryOp`: operators.
-- `NodeId`: an identifier assigned to each AST node.
-- `Position` and `Span`: source-location information.
+- `UnaryOp` and `BinaryOp`: Operators.
+- `NodeId`: An identifier assigned to each AST node.
+- `Position` and `Span`: Source-location information.
 
-Statement variants include variable declarations, assignments, print statements, conditionals, loops, and blocks. Expression variants include literals, identifiers, unary expressions, binary expressions, and grouping.
+Statement variants include variable declarations, assignments, print statements, conditionals, loops, and blocks.
 
-Each statement and expression carries a `NodeId` and source span. The current span convention uses an inclusive start and exclusive end position. Node IDs are assigned during AST construction and are not guaranteed to remain stable across edits or separate parses.
+Expression variants include literals, identifiers, unary expressions, binary expressions, and grouping.
+
+Each statement and expression carries a `NodeId` and source span. The current span convention uses an inclusive start and exclusive end position.
+
+Node IDs are assigned during AST construction and are not guaranteed to remain stable across edits or separate parses.
 
 ### 4.5 Parse Error Handling and Recovery
 
@@ -244,68 +315,328 @@ Each statement and expression carries a `NodeId` and source span. The current sp
 - Found token kind.
 - Found lexeme.
 
-The parser collects multiple syntax errors. Its statement-level synchronization attempts to resume at useful boundaries such as semicolons, statement-start tokens, and closing braces. A closing brace is preserved for the enclosing block parser.
+The parser collects multiple syntax errors.
+
+Its statement-level synchronization attempts to resume at useful boundaries such as semicolons, statement-start tokens, and closing braces. A closing brace is preserved for the enclosing block parser.
 
 Successfully parsed statements can remain in the AST even when other statements are malformed. The malformed statement itself may be omitted.
 
 The parser does not perform name resolution or type checking. Those are semantic-analysis responsibilities.
 
-## 5. Front-End Data Flow
+---
 
-The implemented front end can be represented as follows:
+## 5. Symbol Table and Scope Architecture
+
+**Status: Implemented**
+
+The symbol table is implemented in:
+
+- `src/semantic/scope.rs`
+- `src/semantic/symbol_table.rs`
+
+It stores information about declared variables and maintains the scope relationships required for variable resolution.
+
+### 5.1 Symbol Representation
+
+Each symbol is represented by a `Symbol` containing:
+
+- `id`: Unique symbol identifier.
+- `name`: Variable name.
+- `ty`: Declared semantic type.
+- `scope_id`: Scope in which the variable was declared.
+- `declared_at`: Source span of the declaration.
+
+`SymbolId` identifies a symbol independently of its name.
+
+### 5.2 Scope Representation
+
+Each scope is represented by a `Scope` containing:
+
+- `id`: Unique scope identifier.
+- `parent`: Optional parent scope ID.
+- `children`: Child scope IDs.
+- `symbols`: Mapping of names to symbol IDs.
+
+`ScopeId` identifies a scope.
+
+The symbol table stores scopes and symbols in indexed collections and maintains a current scope.
+
+### 5.3 Scope Management
+
+The symbol table supports:
+
+- Creating a global scope.
+- Entering a nested scope.
+- Exiting the current scope.
+- Declaring symbols.
+- Resolving symbols.
+- Retrieving symbols and scopes by ID.
+
+Each nested block introduces a new scope.
+
+The language allows shadowing: a variable in an inner scope may use the same name as a variable in an outer scope.
+
+However, duplicate declarations within the same scope are rejected.
+
+### 5.4 Variable Resolution
+
+When resolving an identifier, the symbol table searches the current scope first.
+
+If the name is not found, it searches the parent scope. This continues outward until a matching declaration is found or the global scope is reached.
+
+The symbol table retains records for scopes that have been exited, but resolution follows the active scope's parent chain. Consequently, variables declared in an exited inner scope are not visible outside that scope.
+
+This structure supports nested blocks and lexical scope rules.
+
+---
+
+## 6. Semantic Analysis Architecture
+
+**Status: Implemented**
+
+The semantic analyzer is implemented in `src/semantic/analyzer.rs`.
+
+It traverses the AST and uses the symbol table to validate program meaning.
+
+### 6.1 Semantic Type System
+
+The semantic type system is defined in `src/semantic/types.rs`.
+
+It represents the four NEXUS types:
+
+```rust
+pub enum SemanticType {
+    Int,
+    Float,
+    Bool,
+    String,
+}
+```
+
+The type system provides operations for:
+
+- Converting declared AST types into semantic types.
+- Determining the type of literal values.
+- Checking whether a type is numeric.
+- Determining valid unary operation result types.
+- Determining valid binary operation result types.
+
+The type system enforces strict compatibility. It does not implicitly convert between `int` and `float`.
+
+The detailed operator compatibility rules are documented in the NEXUS Language Reference.
+
+### 6.2 Analyzer Responsibilities
+
+The analyzer processes the following AST constructs:
+
+| AST construct        | Semantic responsibility                                 |
+| -------------------- | ------------------------------------------------------- |
+| Variable declaration | Analyze initializer, check type, declare symbol         |
+| Assignment           | Analyze assigned expression, resolve target, check type |
+| Print                | Analyze the printed expression                          |
+| If                   | Analyze condition and both branches                     |
+| While                | Analyze condition and loop body                         |
+| Block                | Enter scope, analyze statements, exit scope             |
+| Literal              | Determine literal type                                  |
+| Identifier           | Resolve variable and retrieve its type                  |
+| Grouping             | Analyze contained expression                            |
+| Unary expression     | Check operand type and operator compatibility           |
+| Binary expression    | Analyze operands and check operator compatibility       |
+
+### 6.3 Declaration Analysis
+
+For a variable declaration, the analyzer:
+
+1. Analyzes the initializer expression.
+2. Determines its semantic type.
+3. Compares the initializer type with the declared type.
+4. Reports a type mismatch if they differ.
+5. Attempts to register the declared variable in the current scope.
+
+The initializer is analyzed before the new variable is registered. This allows an outer variable with the same name to be resolved in the initializer.
+
+If the initializer has an invalid type, the variable is still registered using its declared type. This avoids generating unnecessary undeclared-variable errors for later references to that declaration.
+
+A duplicate declaration is rejected by the symbol table.
+
+### 6.4 Assignment Analysis
+
+For an assignment, the analyzer:
+
+1. Analyzes the right-hand expression.
+2. Resolves the assignment target.
+3. Checks whether the target exists.
+4. Compares the expression type with the target variable's declared type.
+5. Reports an error if the target is undeclared or the types are incompatible.
+
+The resolved assignment target is recorded using the assignment statement's `NodeId`, because the AST represents its target as a name rather than as a separate identifier expression node.
+
+### 6.5 Expression Analysis
+
+The analyzer determines expression types recursively.
+
+For binary expressions, both operands are analyzed independently. This allows the analyzer to report multiple independent errors within the same expression rather than stopping after the first invalid operand.
+
+For valid expressions, the inferred type is recorded using the expression's `NodeId`.
+
+### 6.6 Condition Validation
+
+The analyzer checks that `if` and `while` conditions have type `bool`.
+
+A condition with type `int`, `float`, or `string` produces a semantic error.
+
+### 6.7 Scope Analysis
+
+When the analyzer encounters a block, it:
+
+1. Enters a new scope.
+2. Records a scope-entry event.
+3. Analyzes the block's statements.
+4. Records a scope-exit event.
+5. Exits the scope.
+
+This allows declarations and references to follow the language's nested-scope rules.
+
+### 6.8 Semantic Error Handling
+
+The semantic error system is defined in `src/semantic/error.rs`.
+
+The implemented error categories include:
+
+- Duplicate declaration.
+- Undeclared variable.
+- Type mismatch.
+- Invalid unary operation.
+- Invalid binary operation.
+- Non-Boolean condition.
+
+Each `SemanticError` contains:
+
+- Error kind.
+- AST node ID.
+- Source span.
+
+The analyzer collects semantic errors rather than terminating at the first error.
+
+---
+
+## 7. Semantic Analysis Results and Events
+
+### 7.1 SemanticResult
+
+The analyzer returns a `SemanticResult` containing the information gathered during analysis.
+
+Its principal fields are:
+
+| Field              | Purpose                                    |
+| ------------------ | ------------------------------------------ |
+| `expression_types` | Maps expression node IDs to semantic types |
+| `resolved_symbols` | Maps AST node IDs to resolved symbol IDs   |
+| `symbols`          | Contains symbol records                    |
+| `scopes`           | Contains scope records                     |
+| `events`           | Contains ordered semantic events           |
+| `errors`           | Contains semantic errors                   |
+
+This result separates semantic information from the AST itself.
+
+The AST describes the structure of the program, while the semantic result describes information discovered by analyzing that structure.
+
+### 7.2 Semantic Events
+
+The event system is defined in `src/semantic/events.rs`.
+
+The analyzer records events describing important semantic operations.
+
+Implemented event categories:
+
+| Event              | Meaning                                   |
+| ------------------ | ----------------------------------------- |
+| `ScopeEntered`     | A new scope is entered                    |
+| `ScopeExited`      | A scope is exited                         |
+| `VariableDeclared` | A variable is successfully declared       |
+| `VariableResolved` | A variable reference is resolved          |
+| `ExpressionTyped`  | An expression is assigned a semantic type |
+| `ErrorReported`    | A semantic error is reported              |
+
+Events are stored in the order they are generated.
+
+They provide a trace of semantic analysis and can support future compiler visualization, debugging, and analysis tools.
+
+---
+
+## 8. Compiler Driver and Report Generation
+
+**Status: Implemented**
+
+The compiler's main driver coordinates the implemented front-end stages.
+
+The current entry point reads the source program from `test.nxs`.
+
+### 8.1 Compilation Flow
+
+The driver performs the following operations:
+
+1. Reads the NEXUS source file.
+2. Runs lexical analysis.
+3. Generates the lexical report.
+4. Runs syntax analysis using the scanner's token sequence.
+5. Generates the parser report.
+6. Checks whether lexical and syntax errors occurred.
+7. Runs semantic analysis only when both earlier stages have no errors.
+8. Generates the semantic report when semantic analysis runs.
+
+The current flow is:
 
 ```mermaid
 flowchart TD
-    A["NEXUS Source Text"] --> B["Scanner::new()"]
-    B --> C["Scanner::scan_tokens()"]
-    C --> D["ScanResult"]
-    D --> E["Token Vector"]
-    D --> F["Lexical Errors"]
-    E --> G["Parser::new()"]
-    G --> H["Parser::parse_program()"]
-    H --> I["Program AST"]
-    H --> J["Parse Errors"]
-    I --> K["Future Semantic Analysis"]
+    A["Read test.nxs"] --> B["Lexical Analysis"]
+    B --> C["Generate lexer.txt"]
+    B --> D["Syntax Analysis"]
+    D --> E["Generate parser.txt"]
+    E --> F{"Lexical and syntax errors?"}
+    F -->|Yes| G["Skip Semantic Analysis"]
+    F -->|No| H["Run Semantic Analyzer"]
+    H --> I["Generate semantic.txt"]
 ```
 
-The lexer and parser collect their errors separately. A later compiler-driver layer can coordinate these stages and decide whether to continue after lexical errors.
+### 8.2 Generated Reports
 
-## 6. Symbol Table
+The current implementation generates three report files:
 
-**Status: Planned**
+| File           | Contents                                                                                      |
+| -------------- | --------------------------------------------------------------------------------------------- |
+| `lexer.txt`    | Recognized tokens and lexical diagnostics                                                     |
+| `parser.txt`   | Parsing results and syntax diagnostics                                                        |
+| `semantic.txt` | Symbol table, scopes, expression types, resolved references, events, and semantic diagnostics |
 
-The symbol table will store information about identifiers declared in a program.
+The semantic report includes:
 
-Its design will be established during semantic-analysis development and must support the language's scope rules.
+- Symbol information, including IDs, names, types, scope IDs, and declaration positions.
+- Scope information, including IDs, parent scopes, and child scopes.
+- Expression types ordered by AST node ID.
+- Resolved variable references.
+- Semantic events in their recorded order.
+- Semantic errors with source locations and node IDs.
+- An analysis summary.
 
-Potential information stored for each symbol includes:
+If lexical or syntax errors occur, semantic analysis is skipped. The semantic report explains why the stage was skipped.
 
-- Identifier name.
-- Declared data type.
-- Scope information.
-- Declaration source location.
-- Any additional metadata needed by later stages.
+### 8.3 Analysis Versus Execution
 
-The exact data structure and scope-management strategy have not yet been implemented.
+The current compiler performs front-end analysis and generates reports.
 
-## 7. Semantic Analysis
+It does not yet:
 
-**Status: Planned**
+- Generate TAC.
+- Optimize programs.
+- Generate bytecode.
+- Execute NEXUS programs.
 
-The semantic analyzer will traverse the AST and use symbol information to validate program meaning.
+The output of `print` statements is therefore not produced by a NEXUS runtime at this stage. The reports describe the program's analysis results.
 
-Expected checks include:
+---
 
-- Use of undeclared variables.
-- Duplicate declarations where prohibited.
-- Assignment to compatible variable types.
-- Initializer type compatibility.
-- Valid operand types for unary and binary operators.
-- Boolean conditions for `if` and `while`, if required by the final language rules.
-
-These are planned checks. Their detailed rules will be formalized as semantic analysis is designed.
-
-## 8. Three-Address Code
+## 9. Three-Address Code
 
 **Status: Planned**
 
@@ -327,9 +658,13 @@ t2 = b + t1
 a = t2
 ```
 
-This is an illustrative example of the intended representation, not an implemented NEXUS output.
+This representation makes operations explicit and simplifies later optimization and code generation.
 
-## 9. Code Optimization
+The example is illustrative. TAC generation has not yet been implemented.
+
+---
+
+## 10. Code Optimization
 
 **Status: Planned**
 
@@ -345,7 +680,9 @@ Potential techniques to evaluate include:
 
 No optimization pass has been implemented yet.
 
-## 10. Bytecode Instruction Set
+---
+
+## 11. Bytecode Instruction Set
 
 **Status: Planned**
 
@@ -363,7 +700,9 @@ Its design will account for:
 
 The exact instruction formats and operand representations have not yet been defined.
 
-## 11. Virtual Machine Architecture
+---
+
+## 12. Virtual Machine Architecture
 
 **Status: Planned**
 
@@ -380,7 +719,9 @@ Its design will establish:
 
 The detailed execution model and runtime data structures remain to be implemented.
 
-## 12. Worked Front-End Example
+---
+
+## 13. Worked Front-End Example
 
 Consider this NEXUS source:
 
@@ -424,15 +765,52 @@ The parser constructs a `Program` containing two statements:
 
 The AST represents structure; it does not evaluate the expression.
 
+### Stage 3: Semantic Analysis
+
+The semantic analyzer processes the AST.
+
+For the declaration:
+
+1. It determines that the initializer `20` has type `Int`.
+2. It checks that this matches the declared type `Int`.
+3. It registers `age` in the global scope.
+
+For the print expression:
+
+1. It resolves the identifier `age` to its symbol.
+2. It determines that `age` has type `Int`.
+3. It determines that `2 * 3` has type `Int`.
+4. It determines that adding the two integer expressions produces an `Int`.
+
+The semantic result therefore contains the variable symbol, resolved identifier reference, expression types, scope information, and semantic events.
+
+No semantic errors are expected for this example.
+
 ### Later Stages
 
-Semantic analysis will validate the declaration and identifier use. TAC generation, optimization, bytecode generation, and virtual-machine execution will be implemented in later stages.
+TAC generation, optimization, bytecode generation, and virtual-machine execution will be implemented in later stages.
 
-## 13. Testing Strategy
+---
 
-The lexer and parser are tested independently using Rust unit tests.
+## 14. Testing Strategy
 
-The parser tests cover:
+The compiler uses Rust unit tests to verify individual components and their behavior.
+
+### 14.1 Lexer Tests
+
+Lexer tests cover:
+
+- Recognition of keywords and identifiers.
+- Integer, floating-point, Boolean, and string literals.
+- Operators and punctuation.
+- Single-line and block comments.
+- String escape handling.
+- Invalid characters and malformed literals.
+- Error recovery and source positions.
+
+### 14.2 Parser Tests
+
+Parser tests cover:
 
 - Valid declarations and statements.
 - All currently supported statement forms.
@@ -443,9 +821,40 @@ The parser tests cover:
 - Error recovery and preservation of later valid statements.
 - Syntax that is lexically recognized but not yet supported by the parser.
 
-The current project test run reported 81 passing tests in total across the lexer and parser test suites. This is a project test result, not a claim that every possible input has been tested.
+### 14.3 Semantic Tests
 
-## 14. Architecture Design Principles
+Semantic tests cover:
+
+- Literal and expression type determination.
+- Valid and invalid unary operations.
+- Valid and invalid binary operations.
+- Variable declaration and initializer compatibility.
+- Duplicate declarations.
+- Undeclared variable references.
+- Assignment validation.
+- Nested scopes and shadowing.
+- Scope visibility and resolution.
+- Boolean condition validation.
+- Error collection and recovery.
+- Semantic events and analysis results.
+
+### 14.4 Integration Testing
+
+The compiler driver is tested using NEXUS source programs.
+
+Integration tests verify that:
+
+- The source file is read correctly.
+- Lexer and parser reports are generated.
+- Semantic analysis runs when earlier stages succeed.
+- Semantic analysis is skipped when lexical or syntax errors occur.
+- Semantic reports contain the expected symbols, scopes, expression types, references, events, and diagnostics.
+
+Unit tests and integration tests are both important: unit tests isolate individual components, while integration tests verify that the components work together.
+
+---
+
+## 15. Architecture Design Principles
 
 The NEXUS compiler follows these design principles:
 
@@ -455,6 +864,7 @@ The NEXUS compiler follows these design principles:
 4. **Maintainability:** Components should be understandable and independently testable.
 5. **Incremental development:** Each stage is implemented and tested before integration with the next.
 6. **Structured representations:** The AST and later intermediate representations separate program meaning from source formatting.
+7. **Extensibility:** Semantic results and structured events provide information that later stages and visualization tools can reuse.
 
 ---
 

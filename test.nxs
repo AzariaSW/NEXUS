@@ -1,7 +1,19 @@
-while (true) {
-    print("Inside");
-    let broken: int = ;
-    print("Recovered inside");
+let age: int = 20;
+let height: float = 1.75;
+let active: bool = true;
+let message: string = "Hello NEXUS";
+
+let nextAge: int = age + 1;
+
+print(nextAge);
+
+if (age >= 18) {
+    let adult: bool = true;
+    print(adult);
+} else {
+    print(false);
 }
 
-print("Recovered outside");
+while (age < 25) {
+    age = age + 1;
+}

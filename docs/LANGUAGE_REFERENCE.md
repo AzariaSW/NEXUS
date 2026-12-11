@@ -2,11 +2,19 @@
 
 ## 1. Introduction
 
-This document specifies the lexical and syntactic features currently implemented in the NEXUS programming language.
+This document specifies the lexical, syntactic, and semantic features currently implemented in the NEXUS programming language.
 
-NEXUS is a statically typed language under development. Its current front end consists of a lexical analyzer and a recursive-descent parser. This reference documents the accepted source syntax, expression precedence, AST structure, and lexical and syntactic error handling.
+NEXUS is a statically typed programming language under development. Its current front end consists of:
 
-Semantic rules such as variable visibility, duplicate declarations, type compatibility, and valid operand types will be specified as semantic analysis is implemented. The parser does not currently enforce those rules.
+1. **Lexical Analysis:** Converts source code into tokens.
+2. **Syntax Analysis:** Parses tokens and constructs an Abstract Syntax Tree (AST).
+3. **Semantic Analysis:** Checks variable declarations, scope rules, type compatibility, and expression validity.
+
+This reference documents the accepted source syntax, expression precedence, AST structure, type system, scope behavior, and error handling.
+
+Code generation, optimization, bytecode generation, and execution by a virtual machine are not yet implemented.
+
+---
 
 ## 2. Lexical Structure
 
@@ -36,10 +44,10 @@ value123
 ### 2.2 Keywords
 
 | Keyword | Token |
-|---|---|
-| `let` | Let |
-| `if` | If |
-| `else` | Else |
+| ------- | ----- |
+| `let`   | Let   |
+| `if`    | If    |
+| `else`  | Else  |
 | `while` | While |
 | `print` | Print |
 
@@ -47,22 +55,26 @@ Keywords are case-sensitive.
 
 ### 2.3 Type Keywords
 
-| Keyword | Token |
-|---|---|
-| `int` | Int |
-| `float` | Float |
-| `bool` | Bool |
+| Keyword  | Token  |
+| -------- | ------ |
+| `int`    | Int    |
+| `float`  | Float  |
+| `bool`   | Bool   |
 | `string` | String |
 
 These keywords are used in variable declaration type annotations.
 
+---
+
 ## 3. Data Types and Literals
 
-The lexer recognizes four literal categories, corresponding to the four declared language types.
+NEXUS currently supports four data types.
 
 ### 3.1 Integer
 
 Integer literals consist of decimal digits and are converted to Rust's `i64` representation.
+
+Examples:
 
 ```text
 0
@@ -75,6 +87,8 @@ Values outside the supported range produce lexical errors.
 ### 3.2 Floating-Point
 
 Floating-point literals contain digits before and after a decimal point and are converted to Rust's `f64` representation.
+
+Examples:
 
 ```text
 3.14
@@ -93,11 +107,13 @@ true
 false
 ```
 
-They are represented by the `Boolean` literal variant.
+They are represented by the Boolean literal variant.
 
 ### 3.4 String
 
 Strings can use either single or double quotation marks.
+
+Examples:
 
 ```text
 "Hello NEXUS"
@@ -106,15 +122,17 @@ Strings can use either single or double quotation marks.
 
 Supported escape sequences:
 
-| Sequence | Meaning |
-|---|---|
-| `\n` | Newline |
-| `\t` | Tab |
-| `\\` | Backslash |
-| `\"` | Double quotation mark |
-| `\'` | Single quotation mark |
+| Sequence | Meaning               |
+| -------- | --------------------- |
+| `\n`     | Newline               |
+| `\t`     | Tab                   |
+| `\\`     | Backslash             |
+| `\"`     | Double quotation mark |
+| `\'`     | Single quotation mark |
 
 Actual newline characters inside a string are not supported. Invalid escape sequences and unterminated strings produce lexical errors.
+
+---
 
 ## 4. Operators
 
@@ -122,73 +140,77 @@ The lexer recognizes the following operators.
 
 ### 4.1 Arithmetic Operators
 
-| Symbol | Token |
-|---|---|
-| `+` | Plus |
-| `-` | Minus |
-| `*` | Star |
-| `/` | Slash |
-| `%` | Percent |
+| Symbol | Token   |
+| ------ | ------- |
+| `+`    | Plus    |
+| `-`    | Minus   |
+| `*`    | Star    |
+| `/`    | Slash   |
+| `%`    | Percent |
 
 ### 4.2 Increment and Decrement Tokens
 
-| Symbol | Token |
-|---|---|
-| `++` | PlusPlus |
-| `--` | MinusMinus |
+| Symbol | Token      |
+| ------ | ---------- |
+| `++`   | PlusPlus   |
+| `--`   | MinusMinus |
 
 These operators are recognized by the lexer but are **not currently accepted by the parser as language constructs**.
 
 ### 4.3 Compound Assignment Tokens
 
-| Symbol | Token |
-|---|---|
-| `+=` | PlusEqual |
-| `-=` | MinusEqual |
-| `*=` | StarEqual |
-| `/=` | SlashEqual |
-| `%=` | PercentEqual |
+| Symbol | Token        |
+| ------ | ------------ |
+| `+=`   | PlusEqual    |
+| `-=`   | MinusEqual   |
+| `*=`   | StarEqual    |
+| `/=`   | SlashEqual   |
+| `%=`   | PercentEqual |
 
 These operators are recognized by the lexer but are **not currently accepted by the parser**. The implemented assignment statement uses `=`.
 
 ### 4.4 Comparison Operators
 
-| Symbol | Token |
-|---|---|
-| `==` | EqualEqual |
-| `!=` | BangEqual |
-| `<` | Less |
-| `>` | Greater |
-| `<=` | LessEqual |
-| `>=` | GreaterEqual |
+| Symbol | Token        |
+| ------ | ------------ |
+| `==`   | EqualEqual   |
+| `!=`   | BangEqual    |
+| `<`    | Less         |
+| `>`    | Greater      |
+| `<=`   | LessEqual    |
+| `>=`   | GreaterEqual |
 
 ### 4.5 Logical Operators
 
-| Symbol | Token |
-|---|---|
-| `&&` | AndAnd |
-| `||` | OrOr |
-| `!` | Bang |
+| Symbol | Token  |
+| ------ | ------ | --- | ---- |
+| `&&`   | AndAnd |
+| `      |        | `   | OrOr |
+| `!`    | Bang   |
 
 ### 4.6 Assignment
 
-| Symbol | Token |
-|---|---|
-| `=` | Assign |
+| Symbol | Token  |
+| ------ | ------ |
+| `=`    | Assign |
+
+---
 
 ## 5. Punctuation
 
-| Symbol | Token |
-|---|---|
-| `:` | Colon |
-| `;` | Semicolon |
-| `,` | Comma |
-| `(` | LeftParen |
-| `)` | RightParen |
-| `{` | LeftBrace |
-| `}` | RightBrace |
+| Symbol | Token      |
+| ------ | ---------- |
+| `:`    | Colon      |
+| `;`    | Semicolon  |
+| `,`    | Comma      |
+| `(`    | LeftParen  |
+| `)`    | RightParen |
+| `{`    | LeftBrace  |
+| `}`    | RightBrace |
 
 The comma is tokenized but is not currently used by a parser production.
+
+---
 
 ## 6. Comments and Whitespace
 
@@ -218,6 +240,8 @@ Comments are ignored by the lexer and do not produce tokens. Unterminated block 
 
 The lexer ignores spaces, horizontal tabs, carriage returns, and newlines. Line and column positions are tracked during scanning.
 
+---
+
 ## 7. Syntax and Grammar
 
 The parser is a handwritten recursive-descent parser with one-token lookahead. It parses the token sequence and constructs an Abstract Syntax Tree (AST).
@@ -236,34 +260,34 @@ The grammar below describes the constructs currently accepted by the parser.
 ### 7.2 Program and Statements
 
 ```ebnf
-program                  → { statement } EOF ;
+program                 → { statement } EOF ;
 
-statement                → variable_declaration
-                         | assignment
-                         | print_statement
-                         | block
-                         | if_statement
-                         | while_statement ;
+statement               → variable_declaration
+                        | assignment
+                        | print_statement
+                        | block
+                        | if_statement
+                        | while_statement ;
 
-variable_declaration     → "let" IDENTIFIER ":" type "=" expression ";" ;
+variable_declaration    → "let" IDENTIFIER ":" type "=" expression ";" ;
 
-type                     → "int"
-                         | "float"
-                         | "bool"
-                         | "string" ;
+type                    → "int"
+                        | "float"
+                        | "bool"
+                        | "string" ;
 
-assignment               → IDENTIFIER "=" expression ";" ;
+assignment              → IDENTIFIER "=" expression ";" ;
 
-print_statement          → "print" "(" expression ")" ";" ;
+print_statement         → "print" "(" expression ")" ";" ;
 
-block                    → "{" { statement } "}" ;
+block                   → "{" { statement } "}" ;
 
-if_statement             → "if" "(" expression ")" block [ "else" block ] ;
+if_statement            → "if" "(" expression ")" block [ "else" block ] ;
 
-while_statement          → "while" "(" expression ")" block ;
+while_statement         → "while" "(" expression ")" block ;
 ```
 
-A variable declaration requires an explicit type annotation. A declaration does not use inferred types in the current grammar.
+A variable declaration requires an explicit type annotation. Type inference is not part of the current grammar.
 
 Examples:
 
@@ -274,12 +298,14 @@ let active: bool = true;
 let name: string = "NEXUS";
 ```
 
-Assignments use a previously written identifier syntactically; whether that identifier has actually been declared is a semantic question.
+Assignments use the `=` operator:
 
 ```nexus
 age = 25;
 age = age + 1;
 ```
+
+The parser checks whether the assignment has the correct grammatical structure. Semantic analysis checks whether the variable exists and whether the assigned value has a compatible type.
 
 Print statements require parentheses and a semicolon:
 
@@ -294,6 +320,7 @@ Blocks contain zero or more statements. Nested blocks are permitted:
 ```nexus
 {
     let count: int = 1;
+
     {
         print(count);
     }
@@ -324,44 +351,44 @@ while (count < 5) {
 Expressions currently support literals, identifiers, grouping, unary operators, and binary operators.
 
 ```ebnf
-expression               → logical_or ;
+expression              → logical_or ;
 
-logical_or               → logical_and { "||" logical_and } ;
+logical_or              → logical_and { "||" logical_and } ;
 
-logical_and              → equality { "&&" equality } ;
+logical_and             → equality { "&&" equality } ;
 
-equality                 → comparison { ( "==" | "!=" ) comparison } ;
+equality                → comparison { ( "==" | "!=" ) comparison } ;
 
-comparison               → term { ( "<" | ">" | "<=" | ">=" ) term } ;
+comparison              → term { ( "<" | ">" | "<=" | ">=" ) term } ;
 
-term                     → factor { ( "+" | "-" ) factor } ;
+term                    → factor { ( "+" | "-" ) factor } ;
 
-factor                   → unary { ( "*" | "/" | "%" ) unary } ;
+factor                  → unary { ( "*" | "/" | "%" ) unary } ;
 
-unary                    → ( "!" | "-" ) unary
-                         | primary ;
+unary                   → ( "!" | "-" ) unary
+                        | primary ;
 
-primary                  → INTEGER
-                         | FLOAT
-                         | BOOLEAN
-                         | STRING
-                         | IDENTIFIER
-                         | "(" expression ")" ;
+primary                 → INTEGER
+                        | FLOAT
+                        | BOOLEAN
+                        | STRING
+                        | IDENTIFIER
+                        | "(" expression ")" ;
 ```
 
 ### 7.4 Operator Precedence and Associativity
 
 Operators at higher levels in this table bind more tightly.
 
-| Precedence (highest first) | Operators | Associativity |
-|---|---|---|
-| 1 | Unary `!`, `-` | Right |
-| 2 | `*`, `/`, `%` | Left |
-| 3 | `+`, `-` | Left |
-| 4 | `<`, `>`, `<=`, `>=` | Left |
-| 5 | `==`, `!=` | Left |
-| 6 | `&&` | Left |
-| 7 | `||` | Left |
+| Precedence (highest first) | Operators            | Associativity |
+| -------------------------- | -------------------- | ------------- | --- | ---- |
+| 1                          | Unary `!`, `-`       | Right         |
+| 2                          | `*`, `/`, `%`        | Left          |
+| 3                          | `+`, `-`             | Left          |
+| 4                          | `<`, `>`, `<=`, `>=` | Left          |
+| 5                          | `==`, `!=`           | Left          |
+| 6                          | `&&`                 | Left          |
+| 7                          | `                    |               | `   | Left |
 
 For example:
 
@@ -393,52 +420,359 @@ is grouped as:
 (10 - 3) - 2
 ```
 
-## 8. Abstract Syntax Tree
+---
+
+## 8. Static Semantic Rules
+
+Semantic analysis checks whether a syntactically valid program follows the language's type and variable rules.
+
+The semantic analyzer traverses the AST, maintains a symbol table, determines expression types, resolves variable references, and collects semantic errors.
+
+### 8.1 Type System
+
+NEXUS uses four static types:
+
+| NEXUS type | Semantic type | Description           |
+| ---------- | ------------- | --------------------- |
+| `int`      | Int           | Integer values        |
+| `float`    | Float         | Floating-point values |
+| `bool`     | Bool          | Boolean values        |
+| `string`   | String        | Text values           |
+
+Types are not implicitly converted. An integer expression cannot be used where a float is expected, or vice versa, unless a future language feature explicitly introduces conversions.
+
+### 8.2 Variable Declaration
+
+A variable must be declared before it can be referenced.
+
+The initializer must have exactly the same type as the declared variable type.
+
+Valid:
+
+```nexus
+let age: int = 20;
+let height: float = 1.75;
+let active: bool = true;
+let name: string = "NEXUS";
+```
+
+Invalid:
+
+```nexus
+let age: int = 20.5;
+```
+
+The initializer has type `float`, but the declaration requires `int`.
+
+A variable cannot be declared more than once in the same scope.
+
+```nexus
+let age: int = 20;
+let age: int = 25; // Duplicate declaration
+```
+
+The initializer is analyzed before the new variable is declared. This means a declaration initializer can resolve an existing variable from an outer scope, but cannot refer to itself if no outer declaration exists.
+
+### 8.3 Variable Assignment
+
+An assignment target must refer to a declared variable.
+
+The type of the assigned expression must match the variable's declared type.
+
+Valid:
+
+```nexus
+let age: int = 20;
+age = 25;
+```
+
+Invalid:
+
+```nexus
+let age: int = 20;
+age = "twenty";
+```
+
+The assigned expression has type `string`, while `age` requires `int`.
+
+### 8.4 Arithmetic Operations
+
+Arithmetic operations require compatible operand types.
+
+| Operator | Accepted operands  | Result   |
+| -------- | ------------------ | -------- |
+| `+`      | `int`, `int`       | `int`    |
+| `+`      | `float`, `float`   | `float`  |
+| `+`      | `string`, `string` | `string` |
+| `-`      | `int`, `int`       | `int`    |
+| `-`      | `float`, `float`   | `float`  |
+| `*`      | `int`, `int`       | `int`    |
+| `*`      | `float`, `float`   | `float`  |
+| `/`      | `int`, `int`       | `int`    |
+| `/`      | `float`, `float`   | `float`  |
+| `%`      | `int`, `int`       | `int`    |
+
+Examples:
+
+```nexus
+let total: int = 10 + 20;
+let average: float = 10.5 + 2.5;
+let message: string = "Hello " + "NEXUS";
+let remainder: int = 10 % 3;
+```
+
+Mixing integer and floating-point operands is not allowed:
+
+```nexus
+let result: float = 10 + 2.5;
+```
+
+This expression is rejected because the operands have different types.
+
+### 8.5 Comparison and Equality Operations
+
+Relational operators require two operands of the same numeric type.
+
+| Operators            | Accepted operands    | Result |
+| -------------------- | -------------------- | ------ |
+| `<`, `>`, `<=`, `>=` | `int` with `int`     | `bool` |
+| `<`, `>`, `<=`, `>=` | `float` with `float` | `bool` |
+
+Equality operators require operands of the same type.
+
+| Operators  | Accepted operands | Result |
+| ---------- | ----------------- | ------ |
+| `==`, `!=` | Same types        | `bool` |
+
+Examples:
+
+```nexus
+let age: int = 20;
+let adult: bool = age >= 18;
+
+let same: bool = age == 20;
+let names_match: bool = "NEXUS" == "NEXUS";
+let flags_match: bool = true != false;
+```
+
+Relational comparisons between strings or Boolean values are not supported.
+
+### 8.6 Logical Operations
+
+Logical operators accept Boolean operands only.
+
+| Operator | Required operands | Result |
+| -------- | ----------------- | ------ | -------------- | ------ |
+| `&&`     | `bool`, `bool`    | `bool` |
+| `        |                   | `      | `bool`, `bool` | `bool` |
+| `!`      | `bool`            | `bool` |
+
+Examples:
+
+```nexus
+let active: bool = true;
+let allowed: bool = active && true;
+let denied: bool = !active;
+```
+
+### 8.7 Unary Operations
+
+Unary negation (`-`) accepts numeric values.
+
+Logical NOT (`!`) accepts Boolean values.
+
+| Operator | Accepted operand | Result  |
+| -------- | ---------------- | ------- |
+| `-`      | `int`            | `int`   |
+| `-`      | `float`          | `float` |
+| `!`      | `bool`           | `bool`  |
+
+Examples:
+
+```nexus
+let negative: int = -10;
+let temperature: float = -2.5;
+let inactive: bool = !true;
+```
+
+### 8.8 Conditions
+
+The condition of an `if` or `while` statement must have type `bool`.
+
+Valid:
+
+```nexus
+let age: int = 20;
+
+if (age >= 18) {
+    print("Adult");
+}
+```
+
+Invalid:
+
+```nexus
+if (age) {
+    print("Adult");
+}
+```
+
+The expression `age` has type `int`, not `bool`.
+
+### 8.9 Print Statements
+
+The `print` statement accepts expressions of all four supported types:
+
+```nexus
+print(100);
+print(3.14);
+print(true);
+print("Hello NEXUS");
+```
+
+---
+
+## 9. Scope and Symbol Table
+
+The semantic analyzer uses a symbol table to track declared variables and their types.
+
+### 9.1 Scope Rules
+
+The global program has a global scope. Each nested block introduces a new scope.
+
+The following rules apply:
+
+1. A variable declared in the global scope is visible in nested scopes.
+2. A variable declared in an outer scope is visible in its nested scopes.
+3. A variable declared inside a block is not visible outside that block.
+4. A nested scope may declare a variable with the same name as a variable in an outer scope. This is called **shadowing**.
+5. Two variables with the same name cannot be declared in the same scope.
+
+Example:
+
+```nexus
+let value: int = 10;
+
+{
+    let value: float = 2.5;
+    print(value);
+}
+
+print(value);
+```
+
+Inside the block, `value` refers to the inner `float` variable. Outside the block, it refers to the outer `int` variable.
+
+### 9.2 Symbol Information
+
+Each declared variable is represented by a symbol containing:
+
+- **Symbol ID:** Unique identifier assigned to the symbol.
+- **Name:** Variable name.
+- **Type:** Declared semantic type.
+- **Scope ID:** Scope in which the variable was declared.
+- **Declaration Span:** Source location of its declaration.
+
+The symbol table also stores scope relationships, including parent and child scopes.
+
+### 9.3 Variable Resolution
+
+When an identifier is encountered, the analyzer searches the current scope first.
+
+If the variable is not found, the analyzer searches the parent scope, continuing outward until it finds a matching declaration or reaches the global scope.
+
+If no declaration is found, an undeclared-variable error is reported.
+
+The analyzer records resolved variable references using their AST node identifiers and corresponding symbol IDs.
+
+---
+
+## 10. Abstract Syntax Tree
 
 The parser constructs a structured AST rather than directly evaluating expressions or generating machine instructions.
 
 The current AST defines:
 
-- `Program`: the top-level collection of statements.
-- `Stmt` and `StmtKind`: statement nodes.
-- `Expr` and `ExprKind`: expression nodes.
-- `Type`: the four declared types (`Int`, `Float`, `Bool`, `String`).
-- `UnaryOp` and `BinaryOp`: operators represented in expressions.
-- `NodeId`: a numeric identifier assigned to each constructed AST node.
-- `Position` and `Span`: source-location information.
+- `Program`: The top-level collection of statements.
+- `Stmt` and `StmtKind`: Statement nodes.
+- `Expr` and `ExprKind`: Expression nodes.
+- `Type`: The four declared types (`Int`, `Float`, `Bool`, `String`).
+- `UnaryOp` and `BinaryOp`: Operators represented in expressions.
+- `NodeId`: A numeric identifier assigned to each constructed AST node.
+- `Position` and `Span`: Source-location information.
 
-### 8.1 Statement Nodes
+### 10.1 Statement Nodes
 
 The implemented statement variants are:
 
-| AST variant | Meaning |
-|---|---|
-| `VariableDeclaration` | A typed `let` declaration |
-| `Assignment` | Assignment to an identifier |
-| `Print` | Output of an expression |
-| `If` | Conditional with an optional alternative branch |
-| `While` | Conditional loop |
-| `Block` | A sequence of nested statements |
+| AST variant           | Meaning                                         |
+| --------------------- | ----------------------------------------------- |
+| `VariableDeclaration` | A typed `let` declaration                       |
+| `Assignment`          | Assignment to an identifier                     |
+| `Print`               | Output of an expression                         |
+| `If`                  | Conditional with an optional alternative branch |
+| `While`               | Conditional loop                                |
+| `Block`               | A sequence of nested statements                 |
 
-### 8.2 Expression Nodes
+### 10.2 Expression Nodes
 
 The implemented expression variants are:
 
-| AST variant | Meaning |
-|---|---|
-| `Literal` | Integer, float, Boolean, or string literal |
-| `Identifier` | Variable reference |
-| `Unary` | Unary negation or logical NOT |
-| `Binary` | Binary arithmetic, comparison, equality, or logical operation |
-| `Grouping` | Parenthesized expression |
+| AST variant  | Meaning                                                       |
+| ------------ | ------------------------------------------------------------- |
+| `Literal`    | Integer, float, Boolean, or string literal                    |
+| `Identifier` | Variable reference                                            |
+| `Unary`      | Unary negation or logical NOT                                 |
+| `Binary`     | Binary arithmetic, comparison, equality, or logical operation |
+| `Grouping`   | Parenthesized expression                                      |
 
-Each statement and expression has a `NodeId` and a source `Span`. Spans use an inclusive start and exclusive end position. Node IDs are assigned during AST construction; they are not promised to remain stable across edits or separate parses.
+Each statement and expression has a `NodeId` and a source `Span`. Spans use an inclusive start and exclusive end position.
 
-## 9. Error Handling
+Node IDs are assigned during AST construction. They are not guaranteed to remain stable across edits or separate parses.
 
-### 9.1 Lexical Errors
+---
 
-The lexer reports an error message and source line and column. Recognized error conditions include:
+## 11. Semantic Analysis Results
+
+The semantic analyzer produces a structured result containing information gathered while traversing the AST.
+
+The result includes:
+
+| Result field       | Description                                               |
+| ------------------ | --------------------------------------------------------- |
+| `expression_types` | Maps expression node IDs to their inferred semantic types |
+| `resolved_symbols` | Maps AST node IDs to resolved symbol IDs                  |
+| `symbols`          | All symbol records created during analysis                |
+| `scopes`           | Scope records and their relationships                     |
+| `events`           | Ordered semantic events generated during analysis         |
+| `errors`           | Semantic errors encountered during analysis               |
+
+### 11.1 Semantic Events
+
+The analyzer records structured events that describe important actions during semantic analysis.
+
+Implemented event categories include:
+
+- `ScopeEntered`: A new scope is entered.
+- `ScopeExited`: A scope is exited.
+- `VariableDeclared`: A variable is successfully declared.
+- `VariableResolved`: A variable reference is resolved.
+- `ExpressionTyped`: An expression is assigned a semantic type.
+- `ErrorReported`: A semantic error is reported.
+
+These events provide a trace of semantic analysis and can support future compiler visualization.
+
+---
+
+## 12. Error Handling
+
+NEXUS separates errors into lexical, syntactic, and semantic categories.
+
+### 12.1 Lexical Errors
+
+The lexer reports an error message and source line and column.
+
+Recognized error conditions include:
 
 - Unexpected characters.
 - Invalid string escape sequences.
@@ -449,7 +783,7 @@ The lexer reports an error message and source line and column. Recognized error 
 
 The scanner collects multiple errors during a scanning operation and attempts to continue processing the remaining source when recovery is possible.
 
-### 9.2 Syntax Errors
+### 12.2 Syntax Errors
 
 The parser reports syntax errors with:
 
@@ -459,22 +793,51 @@ The parser reports syntax errors with:
 - Found token kind.
 - Found lexeme.
 
-The parser collects multiple errors and uses statement-level synchronization to attempt recovery. Synchronization uses statement boundaries and statement-start tokens; a closing brace is preserved so that the enclosing block parser can handle it.
+The parser collects multiple errors and uses statement-level synchronization to attempt recovery. Synchronization uses statement boundaries and statement-start tokens. A closing brace is preserved so that the enclosing block parser can handle it.
 
 Successfully parsed statements can remain in the AST even when other statements contain syntax errors. A malformed statement is not guaranteed to produce an AST node.
 
-### 9.3 Parser and Semantic Responsibilities
+### 12.3 Semantic Errors
 
-The parser checks grammatical structure, not program meaning. For example, these are syntactically parseable:
+Semantic errors occur when a syntactically valid program violates the language's variable or type rules.
+
+Implemented semantic error categories include:
+
+| Error                    | Meaning                                                            |
+| ------------------------ | ------------------------------------------------------------------ |
+| Duplicate declaration    | A variable is declared more than once in the same scope            |
+| Undeclared variable      | A variable is referenced or assigned without a visible declaration |
+| Type mismatch            | An expression's type does not match the required type              |
+| Invalid unary operation  | A unary operator is used with an unsupported operand type          |
+| Invalid binary operation | A binary operator is used with incompatible operand types          |
+| Non-Boolean condition    | An `if` or `while` condition does not have type `bool`             |
+
+Semantic diagnostics include the relevant AST node ID and source span. The compiler report displays the source location and error message.
+
+The analyzer attempts to continue after semantic errors so that multiple independent problems can be reported in one analysis run.
+
+### 12.4 Compiler Stage Responsibilities
+
+The compiler stages have separate responsibilities:
+
+| Stage             | Responsibility                                                           |
+| ----------------- | ------------------------------------------------------------------------ |
+| Lexical analysis  | Recognizes tokens and reports invalid character sequences                |
+| Syntax analysis   | Checks grammatical structure and constructs the AST                      |
+| Semantic analysis | Checks types, declarations, variable visibility, and expression validity |
+
+For example:
 
 ```nexus
 let age: int = true;
 print(unknown_variable);
 ```
 
-The parser does not determine whether the initializer has a compatible type or whether a referenced variable exists. Those checks belong to semantic analysis, which has not yet been implemented.
+Both statements can be syntactically parsed. However, semantic analysis reports that the initializer has the wrong type and that `unknown_variable` has not been declared.
 
-## 10. Syntax Not Yet Supported by the Parser
+---
+
+## 13. Syntax Not Yet Supported by the Parser
 
 The lexer recognizes some tokens that do not yet participate in parser grammar productions:
 
@@ -486,15 +849,18 @@ Standalone expression statements are also not part of the current grammar. For e
 
 These are lexer-recognized tokens, not currently supported NEXUS language statements.
 
-## 11. Complete Example Program
+---
 
-The following program uses the currently implemented syntax. It demonstrates typed declarations, assignments, output, conditions, blocks, and a loop.
+## 14. Complete Example Program
+
+The following program demonstrates the currently implemented language features, including typed declarations, assignments, output, conditions, blocks, loops, and valid semantic operations.
 
 ```nexus
 let age: int = 20;
 let count: int = 0;
 let active: bool = true;
 let name: string = "NEXUS";
+let height: float = 1.75;
 
 print("Hello, " + name);
 
@@ -508,9 +874,48 @@ while (count < 3) {
     print(count);
     count = count + 1;
 }
+
+{
+    let age: float = 20.5;
+    print(age);
+}
+
+print(age);
 ```
 
-This example demonstrates syntactic constructs accepted by the current lexer and parser. Its semantic validity and runtime behavior will be determined by later compiler stages.
+This program demonstrates:
+
+- Explicit variable type declarations.
+- Integer, floating-point, Boolean, and string values.
+- String concatenation.
+- Arithmetic and comparison operations.
+- Logical expressions.
+- Conditional statements.
+- While loops.
+- Nested scopes and variable shadowing.
+- Variable assignment and resolution.
+
+The program can be processed by the implemented lexer, parser, and semantic analyzer. It is analyzed and reported, but it is not yet executed because code generation and runtime execution have not been implemented.
+
+---
+
+## 15. Current Implementation Limitations
+
+The following features are outside the current implementation:
+
+- Increment and decrement statements.
+- Compound assignment statements.
+- Functions and function calls.
+- Arrays and collections.
+- User-defined types.
+- Explicit type conversion.
+- Input statements.
+- Standalone expression statements.
+- Code generation and bytecode.
+- Runtime execution through a virtual machine.
+- Compiler optimizations.
+
+These features may be considered in later versions of NEXUS.
 
 ---
 
