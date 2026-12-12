@@ -1,3 +1,4 @@
+mod bytecode;
 mod ir;
 mod lexer;
 mod parser;
