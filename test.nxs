@@ -1,19 +1,12 @@
-let age: int = 20;
-let height: float = 1.75;
-let active: bool = true;
-let message: string = "Hello NEXUS";
+let counter: int = 0;
 
-let nextAge: int = age + 1;
-
-print(nextAge);
-
-if (age >= 18) {
-    let adult: bool = true;
-    print(adult);
-} else {
-    print(false);
+while (counter < 3) {
+    print(counter);
+    counter = counter + 1;
 }
 
-while (age < 25) {
-    age = age + 1;
+if (counter == 3) {
+    print("Loop finished");
+} else {
+    print("Something went wrong");
 }
