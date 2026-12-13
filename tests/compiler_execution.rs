@@ -15,6 +15,7 @@ fn run_nexus_program(source: &str) -> std::process::Output {
     std::fs::write(test_dir.join("test.nxs"), source).expect("Failed to write test source");
 
     let output = Command::new(env!("CARGO_BIN_EXE_nexus"))
+        .arg("test.nxs")
         .current_dir(&test_dir)
         .output()
         .expect("Failed to execute NEXUS compiler");
@@ -128,9 +129,10 @@ fn runtime_error_displays_source_location() {
 
     std::fs::create_dir_all(&test_dir).expect("Failed to create temporary test directory");
 
-    std::fs::write(test_dir.join("test.nxs"), source).expect("Failed to write test source");
+    std::fs::write(test_dir.join("program.nxs"), source).expect("Failed to write test source");
 
     let output = Command::new(env!("CARGO_BIN_EXE_nexus"))
+        .arg("program.nxs")
         .current_dir(&test_dir)
         .output()
         .expect("Failed to execute NEXUS compiler");
@@ -144,7 +146,7 @@ fn runtime_error_displays_source_location() {
     );
 
     assert!(
-        stderr.contains("test.nxs:1:"),
+        stderr.contains("program.nxs:1:"),
         "Expected source filename and line number.\nstderr:\n{}",
         stderr
     );

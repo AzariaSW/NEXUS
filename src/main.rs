@@ -52,14 +52,28 @@ fn main() -> ExitCode {
     // READ SOURCE FILE
     // --------------------------------------------------------
 
-    let source = match std::fs::read_to_string("test.nxs") {
+    let mut args = std::env::args();
+
+    let program_name = args.next().unwrap_or_else(|| "nexus".to_string());
+
+    let Some(source_path) = args.next() else {
+        eprintln!("Usage: {} <source-file.nxs>", program_name);
+        return ExitCode::FAILURE;
+    };
+
+    if args.next().is_some() {
+        eprintln!("Error: Too many arguments.");
+        eprintln!("Usage: {} <source-file.nxs>", program_name);
+        return ExitCode::FAILURE;
+    }
+
+    let source = match std::fs::read_to_string(&source_path) {
         Ok(source) => source,
         Err(error) => {
-            eprintln!("Error reading test.nxs: {}", error);
+            eprintln!("Error reading '{}': {}", source_path, error);
             return ExitCode::FAILURE;
         }
     };
-
     // --------------------------------------------------------
     // CREATE REPORT FILES
     // --------------------------------------------------------
@@ -642,7 +656,7 @@ fn main() -> ExitCode {
                                         exit_code = ExitCode::FAILURE;
 
                                         let formatted_error =
-                                            format_runtime_error(&error, &source, "test.nxs");
+                                            format_runtime_error(&error, &source, &source_path);
 
                                         writeln!(
                                             bytecode_file,
