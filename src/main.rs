@@ -18,6 +18,7 @@ use vm::machine::VirtualMachine;
 
 use std::fs::File;
 use std::io::Write;
+use std::process::ExitCode;
 
 fn format_runtime_error(error: &vm::error::RuntimeError, source: &str, filename: &str) -> String {
     let line_number = error.source.span.start.line;
@@ -45,7 +46,8 @@ fn format_runtime_error(error: &vm::error::RuntimeError, source: &str, filename:
     )
 }
 
-fn main() {
+fn main() -> ExitCode {
+    let mut exit_code = ExitCode::SUCCESS;
     // --------------------------------------------------------
     // READ SOURCE FILE
     // --------------------------------------------------------
@@ -54,7 +56,7 @@ fn main() {
         Ok(source) => source,
         Err(error) => {
             eprintln!("Error reading test.nxs: {}", error);
-            return;
+            return ExitCode::FAILURE;
         }
     };
 
@@ -159,6 +161,8 @@ fn main() {
     // --------------------------------------------------------
 
     if lexical_error_count > 0 || parser_error_count > 0 {
+        exit_code = ExitCode::FAILURE;
+
         writeln!(semantic_file, "========== SEMANTIC ANALYSIS ==========")
             .expect("Failed to write to semantic.txt");
 
@@ -203,6 +207,9 @@ fn main() {
 
         let result = Analyzer::new().analyze(&program);
 
+        if !result.errors.is_empty() {
+            exit_code = ExitCode::FAILURE;
+        }
         // ----------------------------------------------------
         // SYMBOL TABLE
         // ----------------------------------------------------
@@ -363,6 +370,7 @@ fn main() {
             }
 
             if !ir_result.errors.is_empty() {
+                exit_code = ExitCode::FAILURE;
                 writeln!(
                     ir_file,
                     "\nIR generation completed with {} error(s).",
@@ -396,6 +404,8 @@ fn main() {
                 }
 
                 if !initial_validation_errors.is_empty() {
+                    exit_code = ExitCode::FAILURE;
+
                     writeln!(
                         ir_file,
                         "\nInitial IR validation failed with {} error(s).",
@@ -521,6 +531,8 @@ fn main() {
                         }
 
                         if !bytecode_result.errors.is_empty() {
+                            exit_code = ExitCode::FAILURE;
+
                             writeln!(
                                 bytecode_file,
                                 "\nBytecode generation failed with {} error(s).",
@@ -627,6 +639,8 @@ fn main() {
                                     }
 
                                     Err(error) => {
+                                        exit_code = ExitCode::FAILURE;
+
                                         let formatted_error =
                                             format_runtime_error(&error, &source, "test.nxs");
 
@@ -641,6 +655,8 @@ fn main() {
                                     }
                                 }
                             } else {
+                                exit_code = ExitCode::FAILURE;
+
                                 writeln!(
                                     bytecode_file,
                                     "\nBytecode validation failed with {} error(s).",
@@ -662,6 +678,8 @@ fn main() {
                             println!("Bytecode generation did not produce a program.");
                         }
                     } else {
+                        exit_code = ExitCode::FAILURE;
+
                         writeln!(
                             ir_file,
                             "Optimized IR validation failed with {} error(s).",
@@ -689,4 +707,6 @@ fn main() {
     println!("  semantic.txt");
     println!("  ir.txt");
     println!("  bytecode.txt");
+
+    exit_code
 }

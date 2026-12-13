@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 static NEXT_TEST_ID: AtomicUsize = AtomicUsize::new(0);
 
-fn run_nexus_program(source: &str) -> String {
+fn run_nexus_program(source: &str) -> std::process::Output {
     // Give every test a separate temporary directory.
     let test_id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
 
@@ -19,19 +19,9 @@ fn run_nexus_program(source: &str) -> String {
         .output()
         .expect("Failed to execute NEXUS compiler");
 
-    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-    let stderr = String::from_utf8_lossy(&output.stderr);
-
-    assert!(
-        output.status.success(),
-        "Compiler process failed.\nstdout:\n{}\nstderr:\n{}",
-        stdout,
-        stderr
-    );
-
     std::fs::remove_dir_all(&test_dir).expect("Failed to remove temporary test directory");
 
-    stdout
+    output
 }
 
 #[test]
@@ -58,10 +48,16 @@ fn nested_control_flow_executes_correctly() {
     "#;
 
     let output = run_nexus_program(source);
+    let stdout = String::from_utf8_lossy(&output.stdout);
 
     let expected = "equal\ndifferent\ndifferent\nequal";
 
-    assert!(output.contains(expected), "Unexpected output:\n{}", output);
+    assert!(stdout.contains(expected), "Unexpected output:\n{}", stdout);
+    assert!(
+        output.status.success(),
+        "NEXUS should exit successfully. stderr:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -81,13 +77,19 @@ fn false_conditions_execute_correctly() {
     "#;
 
     let output = run_nexus_program(source);
+    let stdout = String::from_utf8_lossy(&output.stdout);
 
     let expected = "else branch\nfinished";
 
-    assert!(output.contains(expected), "Unexpected output:\n{}", output);
+    assert!(stdout.contains(expected), "Unexpected output:\n{}", stdout);
 
-    assert!(!output.contains("wrong if branch"));
-    assert!(!output.contains("wrong loop"));
+    assert!(!stdout.contains("wrong if branch"));
+    assert!(!stdout.contains("wrong loop"));
+    assert!(
+        output.status.success(),
+        "NEXUS should exit successfully. stderr:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -98,11 +100,17 @@ fn arithmetic_precedence_executes_correctly() {
     "#;
 
     let output = run_nexus_program(source);
+    let stdout = String::from_utf8_lossy(&output.stdout);
 
     assert!(
-        output.contains("14"),
+        stdout.contains("14"),
         "Expected arithmetic result 14.\nActual output:\n{}",
-        output
+        stdout
+    );
+    assert!(
+        output.status.success(),
+        "NEXUS should exit successfully. stderr:\n{}",
+        String::from_utf8_lossy(&output.stderr)
     );
 }
 
@@ -153,5 +161,69 @@ fn runtime_error_displays_source_location() {
         stderr
     );
 
+    assert!(
+        !output.status.success(),
+        "NEXUS should return a failure exit code for runtime errors"
+    );
+
     std::fs::remove_dir_all(&test_dir).expect("Failed to remove temporary test directory");
+}
+
+#[test]
+fn lexical_error_returns_failure_exit_code() {
+    let output = run_nexus_program("@");
+
+    assert!(
+        !output.status.success(),
+        "NEXUS should fail when the source contains an invalid character"
+    );
+}
+
+#[test]
+fn syntax_error_returns_failure_exit_code() {
+    let source = "let value: int = ;";
+    let output = run_nexus_program(source);
+
+    assert!(
+        !output.status.success(),
+        "NEXUS should fail when the source contains invalid syntax"
+    );
+}
+
+#[test]
+fn semantic_error_returns_failure_exit_code() {
+    let source = "print(missing);";
+    let output = run_nexus_program(source);
+
+    assert!(
+        !output.status.success(),
+        "NEXUS should fail when a variable is undefined"
+    );
+}
+
+#[test]
+fn missing_source_file_returns_failure_exit_code() {
+    let test_id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
+
+    let test_dir = std::env::temp_dir().join(format!(
+        "nexus_missing_file_test_{}_{}",
+        std::process::id(),
+        test_id
+    ));
+
+    std::fs::create_dir_all(&test_dir).expect("Failed to create temporary directory");
+
+    // Intentionally do not create test.nxs.
+
+    let output = Command::new(env!("CARGO_BIN_EXE_nexus"))
+        .current_dir(&test_dir)
+        .output()
+        .expect("Failed to execute NEXUS compiler");
+
+    assert!(
+        !output.status.success(),
+        "NEXUS should fail when the source file is missing"
+    );
+
+    std::fs::remove_dir_all(&test_dir).expect("Failed to remove temporary directory");
 }

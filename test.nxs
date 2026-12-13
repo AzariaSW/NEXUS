@@ -1,18 +1,2 @@
-let outer: int = 0;
-let inner: int = 0;
-
-while (outer < 2) {
-    inner = 0;
-
-    while (inner < 2) {
-        if (outer == inner) {
-            print("equal");
-        } else {
-            print("different");
-        }
-
-        inner = inner + 1;
-    }
-
-    outer = outer + 1;
-}
+let result: int = 10 / 0;
+print(result);
