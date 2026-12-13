@@ -229,3 +229,59 @@ fn missing_source_file_returns_failure_exit_code() {
 
     std::fs::remove_dir_all(&test_dir).expect("Failed to remove temporary directory");
 }
+
+#[test]
+fn unsupported_source_extension_returns_failure_exit_code() {
+    let test_id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
+    let test_dir =
+        std::env::temp_dir().join(format!("nexus_test_{}_{}", std::process::id(), test_id));
+
+    std::fs::create_dir_all(&test_dir).expect("Failed to create test directory");
+
+    std::fs::write(test_dir.join("program.txt"), "print(10);")
+        .expect("Failed to write test source");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_nexus"))
+        .arg("program.txt")
+        .current_dir(&test_dir)
+        .output()
+        .expect("Failed to execute NEXUS");
+
+    std::fs::remove_dir_all(&test_dir).expect("Failed to remove test directory");
+
+    assert!(!output.status.success());
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("Unsupported file extension"));
+}
+
+#[test]
+fn nonexistent_source_file_returns_failure_exit_code() {
+    let output = Command::new(env!("CARGO_BIN_EXE_nexus"))
+        .arg("missing.nxs")
+        .output()
+        .expect("Failed to execute NEXUS");
+
+    assert!(!output.status.success());
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(stderr.contains("missing.nxs"));
+    assert!(stderr.contains("Error reading"));
+}
+
+#[test]
+fn too_many_arguments_returns_failure_exit_code() {
+    let output = Command::new(env!("CARGO_BIN_EXE_nexus"))
+        .arg("first.nxs")
+        .arg("second.nxs")
+        .output()
+        .expect("Failed to execute NEXUS");
+
+    assert!(!output.status.success());
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(stderr.contains("Too many arguments"));
+    assert!(stderr.contains("Usage:"));
+}

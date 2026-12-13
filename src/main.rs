@@ -67,6 +67,15 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    if std::path::Path::new(&source_path)
+        .extension()
+        .and_then(|extension| extension.to_str())
+        != Some("nxs")
+    {
+        eprintln!("Error: Unsupported file extension. Expected a .nxs file.");
+        return ExitCode::FAILURE;
+    }
+
     let source = match std::fs::read_to_string(&source_path) {
         Ok(source) => source,
         Err(error) => {
