@@ -87,15 +87,35 @@ fn main() -> ExitCode {
     // CREATE REPORT FILES
     // --------------------------------------------------------
 
-    let mut lexer_file = File::create("lexer.txt").expect("Failed to create lexer.txt");
+    let source_file = std::path::Path::new(&source_path);
 
-    let mut parser_file = File::create("parser.txt").expect("Failed to create parser.txt");
+    let source_stem = source_file
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("nexus");
 
-    let mut semantic_file = File::create("semantic.txt").expect("Failed to create semantic.txt");
+    let lexer_report_path = source_file.with_file_name(format!("{}_lexer.txt", source_stem));
 
-    let mut ir_file = File::create("ir.txt").expect("Failed to create ir.txt");
+    let parser_report_path = source_file.with_file_name(format!("{}_parser.txt", source_stem));
 
-    let mut bytecode_file = File::create("bytecode.txt").expect("Failed to create bytecode.txt");
+    let semantic_report_path = source_file.with_file_name(format!("{}_semantic.txt", source_stem));
+
+    let ir_report_path = source_file.with_file_name(format!("{}_ir.txt", source_stem));
+
+    let bytecode_report_path = source_file.with_file_name(format!("{}_bytecode.txt", source_stem));
+
+    let mut lexer_file = File::create(&lexer_report_path).expect("Failed to create lexer report");
+
+    let mut parser_file =
+        File::create(&parser_report_path).expect("Failed to create parser report");
+
+    let mut semantic_file =
+        File::create(&semantic_report_path).expect("Failed to create semantic report");
+
+    let mut ir_file = File::create(&ir_report_path).expect("Failed to create IR report");
+
+    let mut bytecode_file =
+        File::create(&bytecode_report_path).expect("Failed to create bytecode report");
 
     writeln!(
         bytecode_file,
@@ -725,11 +745,11 @@ fn main() -> ExitCode {
     // --------------------------------------------------------
 
     println!("\nCompiler reports generated:");
-    println!("  lexer.txt");
-    println!("  parser.txt");
-    println!("  semantic.txt");
-    println!("  ir.txt");
-    println!("  bytecode.txt");
+    println!("  {}", lexer_report_path.display());
+    println!("  {}", parser_report_path.display());
+    println!("  {}", semantic_report_path.display());
+    println!("  {}", ir_report_path.display());
+    println!("  {}", bytecode_report_path.display());
 
     exit_code
 }

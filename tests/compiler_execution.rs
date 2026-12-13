@@ -285,3 +285,43 @@ fn too_many_arguments_returns_failure_exit_code() {
     assert!(stderr.contains("Too many arguments"));
     assert!(stderr.contains("Usage:"));
 }
+
+#[test]
+fn compiler_reports_are_created_beside_source_file() {
+    let test_id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
+    let test_dir =
+        std::env::temp_dir().join(format!("nexus_test_{}_{}", std::process::id(), test_id));
+
+    let examples_dir = test_dir.join("examples");
+
+    std::fs::create_dir_all(&examples_dir).expect("Failed to create examples directory");
+
+    std::fs::write(examples_dir.join("hello.nxs"), "print(42);")
+        .expect("Failed to write source file");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_nexus"))
+        .arg("examples/hello.nxs")
+        .current_dir(&test_dir)
+        .output()
+        .expect("Failed to execute NEXUS");
+
+    assert!(output.status.success());
+
+    let expected_reports = [
+        "hello_lexer.txt",
+        "hello_parser.txt",
+        "hello_semantic.txt",
+        "hello_ir.txt",
+        "hello_bytecode.txt",
+    ];
+
+    for report in expected_reports {
+        assert!(
+            examples_dir.join(report).exists(),
+            "Expected report '{}' was not created",
+            report
+        );
+    }
+
+    std::fs::remove_dir_all(&test_dir).expect("Failed to remove test directory");
+}
