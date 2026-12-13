@@ -19,6 +19,32 @@ use vm::machine::VirtualMachine;
 use std::fs::File;
 use std::io::Write;
 
+fn format_runtime_error(error: &vm::error::RuntimeError, source: &str, filename: &str) -> String {
+    let line_number = error.source.span.start.line;
+    let column = error.source.span.start.column;
+
+    let Some(source_line) = source.lines().nth(line_number - 1) else {
+        return error.to_string();
+    };
+
+    let line_number_width = line_number.to_string().len();
+
+    let pointer = format!("{}^", " ".repeat(column.saturating_sub(1)));
+
+    format!(
+        "Runtime error: {}\n  --> {}:{}:{}\n\n{:>width$} | {}\n{:>width$} | {}",
+        error.message,
+        filename,
+        line_number,
+        column,
+        line_number,
+        source_line,
+        "",
+        pointer,
+        width = line_number_width
+    )
+}
+
 fn main() {
     // --------------------------------------------------------
     // READ SOURCE FILE
@@ -601,10 +627,17 @@ fn main() {
                                     }
 
                                     Err(error) => {
-                                        writeln!(bytecode_file, "\nVM execution failed: {}", error)
-                                            .expect("Failed to write VM runtime error");
+                                        let formatted_error =
+                                            format_runtime_error(&error, &source, "test.nxs");
 
-                                        eprintln!("{}", error);
+                                        writeln!(
+                                            bytecode_file,
+                                            "\nVM execution failed:\n{}",
+                                            formatted_error
+                                        )
+                                        .expect("Failed to write VM runtime error");
+
+                                        eprintln!("{}", formatted_error);
                                     }
                                 }
                             } else {
