@@ -1,12 +1,18 @@
-let counter: int = 0;
+let outer: int = 0;
+let inner: int = 0;
 
-while (counter < 3) {
-    print(counter);
-    counter = counter + 1;
-}
+while (outer < 2) {
+    inner = 0;
 
-if (counter == 3) {
-    print("Loop finished");
-} else {
-    print("Something went wrong");
+    while (inner < 2) {
+        if (outer == inner) {
+            print("equal");
+        } else {
+            print("different");
+        }
+
+        inner = inner + 1;
+    }
+
+    outer = outer + 1;
 }
