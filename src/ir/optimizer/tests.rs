@@ -1,10 +1,10 @@
-use crate::ir::instruction::{InstructionKind, IrInstruction, SourceInfo};
-use crate::ir::operand::{Operand, Place, TempId};
+use crate::ir::instruction::{ InstructionKind, IrInstruction, SourceInfo };
+use crate::ir::operand::{ Operand, Place, TempId };
 use crate::ir::optimizer::constant_folding::fold_constants;
 use crate::ir::optimizer::constant_propagation::propagate_constants;
 use crate::ir::program::IrProgram;
 use crate::lexer::token::Literal;
-use crate::parser::ast::{BinaryOp, NodeId, Position, Span, UnaryOp};
+use crate::parser::ast::{ BinaryOp, NodeId, Position, Span, UnaryOp };
 
 fn test_source() -> SourceInfo {
     SourceInfo {
@@ -23,7 +23,7 @@ fn binary_instruction(
     destination: TempId,
     left: Literal,
     operator: BinaryOp,
-    right: Literal,
+    right: Literal
 ) -> IrInstruction {
     IrInstruction {
         kind: InstructionKind::Binary {
@@ -48,13 +48,10 @@ fn unary_instruction(destination: TempId, operator: UnaryOp, operand: Literal) -
 }
 
 fn assert_folded(program: &IrProgram, index: usize, destination: TempId, expected: Literal) {
-    assert_eq!(
-        program.instructions[index].kind,
-        InstructionKind::Move {
-            destination: Place::Temporary(destination),
-            source: Operand::Constant(expected),
-        }
-    );
+    assert_eq!(program.instructions[index].kind, InstructionKind::Move {
+        destination: Place::Temporary(destination),
+        source: Operand::Constant(expected),
+    });
 }
 
 // ------------------------------------------------------------
@@ -65,12 +62,9 @@ fn assert_folded(program: &IrProgram, index: usize, destination: TempId, expecte
 fn folds_integer_arithmetic() {
     let mut program = IrProgram::default();
 
-    program.instructions.push(binary_instruction(
-        TempId(0),
-        Literal::Integer(10),
-        BinaryOp::Add,
-        Literal::Integer(5),
-    ));
+    program.instructions.push(
+        binary_instruction(TempId(0), Literal::Integer(10), BinaryOp::Add, Literal::Integer(5))
+    );
 
     assert_eq!(fold_constants(&mut program), 1);
 
@@ -81,12 +75,9 @@ fn folds_integer_arithmetic() {
 fn folds_float_arithmetic() {
     let mut program = IrProgram::default();
 
-    program.instructions.push(binary_instruction(
-        TempId(0),
-        Literal::Float(2.5),
-        BinaryOp::Multiply,
-        Literal::Float(4.0),
-    ));
+    program.instructions.push(
+        binary_instruction(TempId(0), Literal::Float(2.5), BinaryOp::Multiply, Literal::Float(4.0))
+    );
 
     assert_eq!(fold_constants(&mut program), 1);
 
@@ -97,12 +88,9 @@ fn folds_float_arithmetic() {
 fn folds_integer_division() {
     let mut program = IrProgram::default();
 
-    program.instructions.push(binary_instruction(
-        TempId(0),
-        Literal::Integer(20),
-        BinaryOp::Divide,
-        Literal::Integer(4),
-    ));
+    program.instructions.push(
+        binary_instruction(TempId(0), Literal::Integer(20), BinaryOp::Divide, Literal::Integer(4))
+    );
 
     assert_eq!(fold_constants(&mut program), 1);
 
@@ -113,16 +101,39 @@ fn folds_integer_division() {
 fn folds_integer_modulo() {
     let mut program = IrProgram::default();
 
-    program.instructions.push(binary_instruction(
-        TempId(0),
-        Literal::Integer(17),
-        BinaryOp::Modulo,
-        Literal::Integer(5),
-    ));
+    program.instructions.push(
+        binary_instruction(TempId(0), Literal::Integer(17), BinaryOp::Modulo, Literal::Integer(5))
+    );
 
     assert_eq!(fold_constants(&mut program), 1);
 
     assert_folded(&program, 0, TempId(0), Literal::Integer(2));
+}
+
+#[test]
+fn folds_mixed_type_string_concatenation() {
+    let mut program = IrProgram::default();
+
+    program.instructions.push(
+        binary_instruction(
+            TempId(0),
+            Literal::String("value=".into()),
+            BinaryOp::Add,
+            Literal::Integer(42)
+        )
+    );
+    program.instructions.push(
+        binary_instruction(
+            TempId(1),
+            Literal::Boolean(true),
+            BinaryOp::Add,
+            Literal::String("!".into())
+        )
+    );
+
+    assert_eq!(fold_constants(&mut program), 2);
+    assert_folded(&program, 0, TempId(0), Literal::String("value=42".into()));
+    assert_folded(&program, 1, TempId(1), Literal::String("true!".into()));
 }
 
 // ------------------------------------------------------------
@@ -133,11 +144,7 @@ fn folds_integer_modulo() {
 fn folds_integer_negation() {
     let mut program = IrProgram::default();
 
-    program.instructions.push(unary_instruction(
-        TempId(0),
-        UnaryOp::Negate,
-        Literal::Integer(12),
-    ));
+    program.instructions.push(unary_instruction(TempId(0), UnaryOp::Negate, Literal::Integer(12)));
 
     assert_eq!(fold_constants(&mut program), 1);
 
@@ -148,11 +155,7 @@ fn folds_integer_negation() {
 fn folds_boolean_not() {
     let mut program = IrProgram::default();
 
-    program.instructions.push(unary_instruction(
-        TempId(0),
-        UnaryOp::Not,
-        Literal::Boolean(true),
-    ));
+    program.instructions.push(unary_instruction(TempId(0), UnaryOp::Not, Literal::Boolean(true)));
 
     assert_eq!(fold_constants(&mut program), 1);
 
@@ -167,12 +170,14 @@ fn folds_boolean_not() {
 fn folds_string_concatenation() {
     let mut program = IrProgram::default();
 
-    program.instructions.push(binary_instruction(
-        TempId(0),
-        Literal::String("NEX".into()),
-        BinaryOp::Add,
-        Literal::String("US".into()),
-    ));
+    program.instructions.push(
+        binary_instruction(
+            TempId(0),
+            Literal::String("NEX".into()),
+            BinaryOp::Add,
+            Literal::String("US".into())
+        )
+    );
 
     assert_eq!(fold_constants(&mut program), 1);
 
@@ -183,12 +188,9 @@ fn folds_string_concatenation() {
 fn folds_numeric_comparison() {
     let mut program = IrProgram::default();
 
-    program.instructions.push(binary_instruction(
-        TempId(0),
-        Literal::Integer(10),
-        BinaryOp::Greater,
-        Literal::Integer(5),
-    ));
+    program.instructions.push(
+        binary_instruction(TempId(0), Literal::Integer(10), BinaryOp::Greater, Literal::Integer(5))
+    );
 
     assert_eq!(fold_constants(&mut program), 1);
 
@@ -199,12 +201,14 @@ fn folds_numeric_comparison() {
 fn folds_boolean_equality() {
     let mut program = IrProgram::default();
 
-    program.instructions.push(binary_instruction(
-        TempId(0),
-        Literal::Boolean(true),
-        BinaryOp::Equal,
-        Literal::Boolean(false),
-    ));
+    program.instructions.push(
+        binary_instruction(
+            TempId(0),
+            Literal::Boolean(true),
+            BinaryOp::Equal,
+            Literal::Boolean(false)
+        )
+    );
 
     assert_eq!(fold_constants(&mut program), 1);
 
@@ -215,12 +219,14 @@ fn folds_boolean_equality() {
 fn folds_logical_operations() {
     let mut program = IrProgram::default();
 
-    program.instructions.push(binary_instruction(
-        TempId(0),
-        Literal::Boolean(true),
-        BinaryOp::And,
-        Literal::Boolean(false),
-    ));
+    program.instructions.push(
+        binary_instruction(
+            TempId(0),
+            Literal::Boolean(true),
+            BinaryOp::And,
+            Literal::Boolean(false)
+        )
+    );
 
     assert_eq!(fold_constants(&mut program), 1);
 
@@ -235,12 +241,9 @@ fn folds_logical_operations() {
 fn does_not_fold_integer_division_by_zero() {
     let mut program = IrProgram::default();
 
-    program.instructions.push(binary_instruction(
-        TempId(0),
-        Literal::Integer(10),
-        BinaryOp::Divide,
-        Literal::Integer(0),
-    ));
+    program.instructions.push(
+        binary_instruction(TempId(0), Literal::Integer(10), BinaryOp::Divide, Literal::Integer(0))
+    );
 
     let original = program.instructions[0].kind.clone();
 
@@ -252,12 +255,14 @@ fn does_not_fold_integer_division_by_zero() {
 fn does_not_fold_integer_overflow() {
     let mut program = IrProgram::default();
 
-    program.instructions.push(binary_instruction(
-        TempId(0),
-        Literal::Integer(i64::MAX),
-        BinaryOp::Add,
-        Literal::Integer(1),
-    ));
+    program.instructions.push(
+        binary_instruction(
+            TempId(0),
+            Literal::Integer(i64::MAX),
+            BinaryOp::Add,
+            Literal::Integer(1)
+        )
+    );
 
     let original = program.instructions[0].kind.clone();
 
@@ -269,18 +274,12 @@ fn does_not_fold_integer_overflow() {
 fn does_not_fold_float_division_by_zero() {
     let mut program = IrProgram::default();
 
-    program.instructions.push(binary_instruction(
-        TempId(0),
-        Literal::Float(10.0),
-        BinaryOp::Divide,
-        Literal::Float(0.0),
-    ));
+    program.instructions.push(
+        binary_instruction(TempId(0), Literal::Float(10.0), BinaryOp::Divide, Literal::Float(0.0))
+    );
 
     assert_eq!(fold_constants(&mut program), 0);
-    assert!(matches!(
-        program.instructions[0].kind,
-        InstructionKind::Binary { .. }
-    ));
+    assert!(matches!(program.instructions[0].kind, InstructionKind::Binary { .. }));
 }
 
 #[test]
@@ -299,10 +298,7 @@ fn does_not_fold_non_constant_operands() {
 
     assert_eq!(fold_constants(&mut program), 0);
 
-    assert!(matches!(
-        program.instructions[0].kind,
-        InstructionKind::Binary { .. }
-    ));
+    assert!(matches!(program.instructions[0].kind, InstructionKind::Binary { .. }));
 }
 
 // ------------------------------------------------------------
@@ -331,10 +327,7 @@ fn preserves_source_information_and_temporary_type() {
     assert_eq!(fold_constants(&mut program), 1);
 
     assert_eq!(program.instructions[0].source, source);
-    assert_eq!(
-        program.temporary_types.get(&TempId(0)),
-        Some(&SemanticType::Int)
-    );
+    assert_eq!(program.temporary_types.get(&TempId(0)), Some(&SemanticType::Int));
 }
 
 // ------------------------------------------------------------
@@ -365,13 +358,10 @@ fn propagates_direct_temporary_value() {
 
     assert_eq!(propagate_constants(&mut program), 1);
 
-    assert_eq!(
-        program.instructions[1].kind,
-        InstructionKind::Move {
-            destination: Place::Temporary(TempId(1)),
-            source: Operand::Constant(Literal::Integer(10)),
-        }
-    );
+    assert_eq!(program.instructions[1].kind, InstructionKind::Move {
+        destination: Place::Temporary(TempId(1)),
+        source: Operand::Constant(Literal::Integer(10)),
+    });
 }
 
 #[test]
@@ -400,15 +390,12 @@ fn propagates_temporary_value_into_binary_instruction() {
 
     assert_eq!(propagate_constants(&mut program), 1);
 
-    assert_eq!(
-        program.instructions[1].kind,
-        InstructionKind::Binary {
-            destination: TempId(1),
-            left: Operand::Constant(Literal::Integer(10)),
-            operator: BinaryOp::Add,
-            right: Operand::Constant(Literal::Integer(5)),
-        }
-    );
+    assert_eq!(program.instructions[1].kind, InstructionKind::Binary {
+        destination: TempId(1),
+        left: Operand::Constant(Literal::Integer(10)),
+        operator: BinaryOp::Add,
+        right: Operand::Constant(Literal::Integer(5)),
+    });
 }
 
 #[test]
@@ -443,12 +430,9 @@ fn propagates_multiple_uses_of_same_temporary() {
     assert_eq!(propagate_constants(&mut program), 2);
 
     for index in 1..=2 {
-        assert_eq!(
-            program.instructions[index].kind,
-            InstructionKind::Print {
-                value: Operand::Constant(Literal::Integer(7)),
-            }
-        );
+        assert_eq!(program.instructions[index].kind, InstructionKind::Print {
+            value: Operand::Constant(Literal::Integer(7)),
+        });
     }
 }
 
@@ -469,13 +453,12 @@ fn does_not_propagate_unknown_temporary() {
 
     assert_eq!(propagate_constants(&mut program), 0);
 
-    assert!(matches!(
-        program.instructions[0].kind,
-        InstructionKind::Binary {
+    assert!(
+        matches!(program.instructions[0].kind, InstructionKind::Binary {
             left: Operand::Temporary(TempId(0)),
             ..
-        }
-    ));
+        })
+    );
 }
 
 #[test]
@@ -507,12 +490,11 @@ fn does_not_propagate_across_label() {
 
     assert_eq!(propagate_constants(&mut program), 0);
 
-    assert!(matches!(
-        program.instructions[2].kind,
-        InstructionKind::Print {
+    assert!(
+        matches!(program.instructions[2].kind, InstructionKind::Print {
             value: Operand::Temporary(TempId(0)),
-        }
-    ));
+        })
+    );
 }
 
 #[test]
@@ -546,12 +528,11 @@ fn does_not_propagate_across_jump() {
 
     assert_eq!(propagate_constants(&mut program), 0);
 
-    assert!(matches!(
-        program.instructions[2].kind,
-        InstructionKind::Print {
+    assert!(
+        matches!(program.instructions[2].kind, InstructionKind::Print {
             value: Operand::Temporary(TempId(0)),
-        }
-    ));
+        })
+    );
 }
 
 #[test]
@@ -583,14 +564,8 @@ fn preserves_source_information_and_temporary_types_during_propagation() {
     assert_eq!(propagate_constants(&mut program), 1);
 
     assert_eq!(program.instructions[1].source, source);
-    assert_eq!(
-        program.temporary_types.get(&TempId(0)),
-        Some(&SemanticType::Int)
-    );
-    assert_eq!(
-        program.temporary_types.get(&TempId(1)),
-        Some(&SemanticType::Int)
-    );
+    assert_eq!(program.temporary_types.get(&TempId(0)), Some(&SemanticType::Int));
+    assert_eq!(program.temporary_types.get(&TempId(1)), Some(&SemanticType::Int));
 }
 
 #[test]
@@ -645,10 +620,7 @@ fn optimization_pipeline_propagates_then_folds_constants() {
 
     assert_eq!(program.instructions.len(), 1);
 
-    assert_eq!(
-        program.instructions[0].kind,
-        InstructionKind::Print {
-            value: Operand::Constant(Literal::Integer(30)),
-        }
-    );
+    assert_eq!(program.instructions[0].kind, InstructionKind::Print {
+        value: Operand::Constant(Literal::Integer(30)),
+    });
 }

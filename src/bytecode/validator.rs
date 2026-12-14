@@ -1,11 +1,11 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{ HashMap, VecDeque };
 
 use crate::ir::operand::TempId;
 use crate::semantic::symbol_table::SymbolId;
 use crate::semantic::types::SemanticType;
 
-use super::instruction::{InstructionIndex, Opcode};
-use super::program::{BytecodeProgram, SlotId, SlotKind};
+use super::instruction::{ InstructionIndex, Opcode };
+use super::program::{ BytecodeProgram, SlotId, SlotKind };
 use super::validation_error::BytecodeValidationError;
 
 pub struct BytecodeValidator;
@@ -35,24 +35,30 @@ impl BytecodeValidator {
             let expected_id = SlotId(index as u32);
 
             if slot.id != expected_id {
-                errors.push(BytecodeValidationError::new(
-                    format!(
-                        "Slot at vector index {} has ID {:?}; expected {:?}.",
-                        index, slot.id, expected_id
-                    ),
-                    None,
-                    None,
-                ));
+                errors.push(
+                    BytecodeValidationError::new(
+                        format!(
+                            "Slot at vector index {} has ID {:?}; expected {:?}.",
+                            index,
+                            slot.id,
+                            expected_id
+                        ),
+                        None,
+                        None
+                    )
+                );
             }
 
             match slot.kind {
                 SlotKind::Variable(symbol_id) => {
                     if expected_variables.contains_key(&symbol_id) {
-                        errors.push(BytecodeValidationError::new(
-                            format!("Variable {:?} is assigned to multiple slots.", symbol_id),
-                            None,
-                            None,
-                        ));
+                        errors.push(
+                            BytecodeValidationError::new(
+                                format!("Variable {:?} is assigned to multiple slots.", symbol_id),
+                                None,
+                                None
+                            )
+                        );
                     } else {
                         expected_variables.insert(symbol_id, slot.id);
                     }
@@ -60,11 +66,13 @@ impl BytecodeValidator {
 
                 SlotKind::Temporary(temp_id) => {
                     if expected_temporaries.contains_key(&temp_id) {
-                        errors.push(BytecodeValidationError::new(
-                            format!("Temporary {:?} is assigned to multiple slots.", temp_id),
-                            None,
-                            None,
-                        ));
+                        errors.push(
+                            BytecodeValidationError::new(
+                                format!("Temporary {:?} is assigned to multiple slots.", temp_id),
+                                None,
+                                None
+                            )
+                        );
                     } else {
                         expected_temporaries.insert(temp_id, slot.id);
                     }
@@ -77,27 +85,32 @@ impl BytecodeValidator {
             match program.get_slot(*slot_id) {
                 Some(slot) => {
                     if slot.kind != SlotKind::Variable(*symbol_id) {
-                        errors.push(BytecodeValidationError::new(
-                            format!(
-                                "Variable mapping for {:?} points to a slot \
+                        errors.push(
+                            BytecodeValidationError::new(
+                                format!(
+                                    "Variable mapping for {:?} points to a slot \
                                  belonging to a different value.",
-                                symbol_id
-                            ),
-                            None,
-                            None,
-                        ));
+                                    symbol_id
+                                ),
+                                None,
+                                None
+                            )
+                        );
                     }
                 }
 
                 None => {
-                    errors.push(BytecodeValidationError::new(
-                        format!(
-                            "Variable {:?} references invalid slot {:?}.",
-                            symbol_id, slot_id
-                        ),
-                        None,
-                        None,
-                    ));
+                    errors.push(
+                        BytecodeValidationError::new(
+                            format!(
+                                "Variable {:?} references invalid slot {:?}.",
+                                symbol_id,
+                                slot_id
+                            ),
+                            None,
+                            None
+                        )
+                    );
                 }
             }
         }
@@ -107,46 +120,55 @@ impl BytecodeValidator {
             match program.get_slot(*slot_id) {
                 Some(slot) => {
                     if slot.kind != SlotKind::Temporary(*temp_id) {
-                        errors.push(BytecodeValidationError::new(
-                            format!(
-                                "Temporary mapping for {:?} points to a \
+                        errors.push(
+                            BytecodeValidationError::new(
+                                format!(
+                                    "Temporary mapping for {:?} points to a \
                                  slot belonging to a different value.",
-                                temp_id
-                            ),
-                            None,
-                            None,
-                        ));
+                                    temp_id
+                                ),
+                                None,
+                                None
+                            )
+                        );
                     }
                 }
 
                 None => {
-                    errors.push(BytecodeValidationError::new(
-                        format!(
-                            "Temporary {:?} references invalid slot {:?}.",
-                            temp_id, slot_id
-                        ),
-                        None,
-                        None,
-                    ));
+                    errors.push(
+                        BytecodeValidationError::new(
+                            format!(
+                                "Temporary {:?} references invalid slot {:?}.",
+                                temp_id,
+                                slot_id
+                            ),
+                            None,
+                            None
+                        )
+                    );
                 }
             }
         }
 
         // 4. Check that every slot has a corresponding mapping.
         if program.variable_slots != expected_variables {
-            errors.push(BytecodeValidationError::new(
-                "Variable slot mappings do not match slot metadata.",
-                None,
-                None,
-            ));
+            errors.push(
+                BytecodeValidationError::new(
+                    "Variable slot mappings do not match slot metadata.",
+                    None,
+                    None
+                )
+            );
         }
 
         if program.temporary_slots != expected_temporaries {
-            errors.push(BytecodeValidationError::new(
-                "Temporary slot mappings do not match slot metadata.",
-                None,
-                None,
-            ));
+            errors.push(
+                BytecodeValidationError::new(
+                    "Temporary slot mappings do not match slot metadata.",
+                    None,
+                    None
+                )
+            );
         }
 
         errors
@@ -168,14 +190,17 @@ impl BytecodeValidator {
             if let Some(InstructionIndex(target_index)) = target {
                 // The end position is valid: reaching it terminates execution.
                 if target_index > instruction_count {
-                    errors.push(BytecodeValidationError::new(
-                        format!(
-                            "Jump target {} is outside the valid range 0..={}.",
-                            target_index, instruction_count
-                        ),
-                        Some(index),
-                        Some(instruction.source),
-                    ));
+                    errors.push(
+                        BytecodeValidationError::new(
+                            format!(
+                                "Jump target {} is outside the valid range 0..={}.",
+                                target_index,
+                                instruction_count
+                            ),
+                            Some(index),
+                            Some(instruction.source)
+                        )
+                    );
                 }
             }
         }
@@ -196,11 +221,13 @@ impl BytecodeValidator {
 
             if let Some(slot_id) = slot_id {
                 if program.get_slot(slot_id).is_none() {
-                    errors.push(BytecodeValidationError::new(
-                        format!("Instruction references invalid slot {:?}.", slot_id),
-                        Some(index),
-                        Some(instruction.source),
-                    ));
+                    errors.push(
+                        BytecodeValidationError::new(
+                            format!("Instruction references invalid slot {:?}.", slot_id),
+                            Some(index),
+                            Some(instruction.source)
+                        )
+                    );
                 }
             }
         }
@@ -241,14 +268,16 @@ impl BytecodeValidator {
             // the program has terminated.
             if index == instruction_count {
                 if !stack.is_empty() {
-                    errors.push(BytecodeValidationError::new(
-                        format!(
-                            "Program terminates with {} value(s) left on the stack.",
-                            stack.len()
-                        ),
-                        None,
-                        None,
-                    ));
+                    errors.push(
+                        BytecodeValidationError::new(
+                            format!(
+                                "Program terminates with {} value(s) left on the stack.",
+                                stack.len()
+                            ),
+                            None,
+                            None
+                        )
+                    );
                 }
 
                 continue;
@@ -262,20 +291,23 @@ impl BytecodeValidator {
                     stack.push(SemanticType::from_literal(literal));
                 }
 
-                Opcode::LoadSlot(slot_id) => match program.get_slot(*slot_id) {
-                    Some(slot) => stack.push(slot.ty),
+                Opcode::LoadSlot(slot_id) =>
+                    match program.get_slot(*slot_id) {
+                        Some(slot) => stack.push(slot.ty),
 
-                    None => {
-                        valid = false;
+                        None => {
+                            valid = false;
+                        }
                     }
-                },
 
-                Opcode::StoreSlot(slot_id) => match stack.pop() {
-                    Some(value_type) => match program.get_slot(*slot_id) {
-                        Some(slot) if slot.ty == value_type => {}
+                Opcode::StoreSlot(slot_id) =>
+                    match stack.pop() {
+                        Some(value_type) =>
+                            match program.get_slot(*slot_id) {
+                                Some(slot) if slot.ty == value_type => {}
 
-                        Some(slot) => {
-                            errors.push(
+                                Some(slot) => {
+                                    errors.push(
                                         BytecodeValidationError::new(
                                             format!(
                                                 "Store type mismatch: slot {:?} expects {:?}, but stack contains {:?}.",
@@ -287,86 +319,97 @@ impl BytecodeValidator {
                                             Some(instruction.source)
                                         )
                                     );
-                            valid = false;
-                        }
+                                    valid = false;
+                                }
 
-                        None => {
-                            valid = false;
-                        }
-                    },
-
-                    None => {
-                        errors.push(BytecodeValidationError::new(
-                            "Stack underflow during StoreSlot.",
-                            Some(index),
-                            Some(instruction.source),
-                        ));
-                        valid = false;
-                    }
-                },
-
-                Opcode::Unary {
-                    operator,
-                    operand_type,
-                } => match stack.pop() {
-                    Some(actual_type) => {
-                        if actual_type != *operand_type {
-                            errors.push(BytecodeValidationError::new(
-                                format!(
-                                    "Unary operand type mismatch: expected {:?}, found {:?}.",
-                                    operand_type, actual_type
-                                ),
-                                Some(index),
-                                Some(instruction.source),
-                            ));
-                            valid = false;
-                        } else {
-                            match actual_type.unary_result(*operator) {
-                                Ok(result_type) => stack.push(result_type),
-
-                                Err(error) => {
-                                    errors.push(BytecodeValidationError::new(
-                                        error.to_string(),
-                                        Some(index),
-                                        Some(instruction.source),
-                                    ));
+                                None => {
                                     valid = false;
                                 }
                             }
+
+                        None => {
+                            errors.push(
+                                BytecodeValidationError::new(
+                                    "Stack underflow during StoreSlot.",
+                                    Some(index),
+                                    Some(instruction.source)
+                                )
+                            );
+                            valid = false;
                         }
                     }
 
-                    None => {
-                        errors.push(BytecodeValidationError::new(
-                            "Stack underflow during Unary operation.",
-                            Some(index),
-                            Some(instruction.source),
-                        ));
-                        valid = false;
+                Opcode::Unary { operator, operand_type } =>
+                    match stack.pop() {
+                        Some(actual_type) => {
+                            if actual_type != *operand_type {
+                                errors.push(
+                                    BytecodeValidationError::new(
+                                        format!(
+                                            "Unary operand type mismatch: expected {:?}, found {:?}.",
+                                            operand_type,
+                                            actual_type
+                                        ),
+                                        Some(index),
+                                        Some(instruction.source)
+                                    )
+                                );
+                                valid = false;
+                            } else {
+                                match actual_type.unary_result(*operator) {
+                                    Ok(result_type) => stack.push(result_type),
+
+                                    Err(error) => {
+                                        errors.push(
+                                            BytecodeValidationError::new(
+                                                error.to_string(),
+                                                Some(index),
+                                                Some(instruction.source)
+                                            )
+                                        );
+                                        valid = false;
+                                    }
+                                }
+                            }
+                        }
+
+                        None => {
+                            errors.push(
+                                BytecodeValidationError::new(
+                                    "Stack underflow during Unary operation.",
+                                    Some(index),
+                                    Some(instruction.source)
+                                )
+                            );
+                            valid = false;
+                        }
                     }
-                },
 
                 Opcode::Binary {
                     operator,
-                    operand_type,
+                    left_type: expected_left,
+                    right_type: expected_right,
                 } => {
                     if stack.len() < 2 {
-                        errors.push(BytecodeValidationError::new(
-                            "Stack underflow during Binary operation.",
-                            Some(index),
-                            Some(instruction.source),
-                        ));
+                        errors.push(
+                            BytecodeValidationError::new(
+                                "Stack underflow during Binary operation.",
+                                Some(index),
+                                Some(instruction.source)
+                            )
+                        );
                         valid = false;
                     } else {
                         let right_type = stack.pop().unwrap();
                         let left_type = stack.pop().unwrap();
 
-                        if left_type != *operand_type || right_type != *operand_type {
+                        if left_type != *expected_left || right_type != *expected_right {
                             errors.push(
                                 BytecodeValidationError::new(
                                     format!(
-                                        "Binary operand type mismatch: instruction expects {:?}, but found {:?} and {:?}.",
-                                        operand_type,
+                                        "Binary operand type mismatch: instruction expects {:?} and {:?}, but found {:?} and {:?}.",
+                                        expected_left,
+                                        expected_right,
                                         left_type,
                                         right_type
                                     ),
@@ -380,11 +423,13 @@ impl BytecodeValidator {
                                 Ok(result_type) => stack.push(result_type),
 
                                 Err(error) => {
-                                    errors.push(BytecodeValidationError::new(
-                                        error.to_string(),
-                                        Some(index),
-                                        Some(instruction.source),
-                                    ));
+                                    errors.push(
+                                        BytecodeValidationError::new(
+                                            error.to_string(),
+                                            Some(index),
+                                            Some(instruction.source)
+                                        )
+                                    );
                                     valid = false;
                                 }
                             }
@@ -392,57 +437,68 @@ impl BytecodeValidator {
                     }
                 }
 
-                Opcode::Print { value_type } => match stack.pop() {
-                    Some(actual_type) if actual_type == *value_type => {}
+                Opcode::Print { value_type } =>
+                    match stack.pop() {
+                        Some(actual_type) if actual_type == *value_type => {}
 
-                    Some(actual_type) => {
-                        errors.push(BytecodeValidationError::new(
-                            format!(
-                                "Print type mismatch: expected {:?}, found {:?}.",
-                                value_type, actual_type
-                            ),
-                            Some(index),
-                            Some(instruction.source),
-                        ));
-                        valid = false;
-                    }
+                        Some(actual_type) => {
+                            errors.push(
+                                BytecodeValidationError::new(
+                                    format!(
+                                        "Print type mismatch: expected {:?}, found {:?}.",
+                                        value_type,
+                                        actual_type
+                                    ),
+                                    Some(index),
+                                    Some(instruction.source)
+                                )
+                            );
+                            valid = false;
+                        }
 
-                    None => {
-                        errors.push(BytecodeValidationError::new(
-                            "Stack underflow during Print.",
-                            Some(index),
-                            Some(instruction.source),
-                        ));
-                        valid = false;
+                        None => {
+                            errors.push(
+                                BytecodeValidationError::new(
+                                    "Stack underflow during Print.",
+                                    Some(index),
+                                    Some(instruction.source)
+                                )
+                            );
+                            valid = false;
+                        }
                     }
-                },
 
                 Opcode::Jump { .. } => {}
 
-                Opcode::JumpIfFalse { .. } => match stack.pop() {
-                    Some(SemanticType::Bool) => {}
+                Opcode::JumpIfFalse { .. } =>
+                    match stack.pop() {
+                        Some(SemanticType::Bool) => {}
 
-                    Some(actual_type) => {
-                        errors.push(BytecodeValidationError::new(
-                            format!(
-                                "Conditional jump requires Bool, but found {:?}.",
-                                actual_type
-                            ),
-                            Some(index),
-                            Some(instruction.source),
-                        ));
-                        valid = false;
-                    }
+                        Some(actual_type) => {
+                            errors.push(
+                                BytecodeValidationError::new(
+                                    format!(
+                                        "Conditional jump requires Bool, but found {:?}.",
+                                        actual_type
+                                    ),
+                                    Some(index),
+                                    Some(instruction.source)
+                                )
+                            );
+                            valid = false;
+                        }
 
-                    None => {
-                        errors.push(BytecodeValidationError::new(
-                            "Stack underflow during JumpIfFalse.",
-                            Some(index),
-                            Some(instruction.source),
-                        ));
-                        valid = false;
+                        None => {
+                            errors.push(
+                                BytecodeValidationError::new(
+                                    "Stack underflow during JumpIfFalse.",
+                                    Some(index),
+                                    Some(instruction.source)
+                                )
+                            );
+                            valid = false;
+                        }
                     }
-                },
             }
 
             // Do not propagate a stack state produced by an invalid instruction.
@@ -481,8 +537,7 @@ impl BytecodeValidator {
 
                     Some(existing_stack) if *existing_stack != stack => {
                         if !join_error_reported[successor] {
-                            let source = program
-                                .instructions
+                            let source = program.instructions
                                 .get(successor)
                                 .map(|instruction| instruction.source);
 
@@ -526,9 +581,12 @@ mod tests {
     use crate::semantic::types::SemanticType;
 
     use super::super::instruction::{
-        BytecodeInstruction, BytecodeSource, InstructionIndex, Opcode,
+        BytecodeInstruction,
+        BytecodeSource,
+        InstructionIndex,
+        Opcode,
     };
-    use super::super::program::{BytecodeProgram, Slot, SlotId, SlotKind};
+    use super::super::program::{ BytecodeProgram, Slot, SlotId, SlotKind };
 
     #[test]
     fn test_valid_slot_mappings() {
@@ -547,7 +605,7 @@ mod tests {
                 id: SlotId(1),
                 kind: SlotKind::Temporary(temp),
                 ty: SemanticType::Float,
-            },
+            }
         ];
 
         program.variable_slots.insert(symbol, SlotId(0));
@@ -661,7 +719,7 @@ mod tests {
                 id: SlotId(1),
                 kind: SlotKind::Variable(symbol),
                 ty: SemanticType::Int,
-            },
+            }
         ];
 
         program.variable_slots.insert(symbol, SlotId(0));
@@ -672,17 +730,14 @@ mod tests {
     }
 
     fn make_instruction(opcode: Opcode) -> BytecodeInstruction {
-        use crate::parser::ast::{NodeId, Position, Span};
+        use crate::parser::ast::{ NodeId, Position, Span };
 
         BytecodeInstruction {
             opcode,
             source: BytecodeSource {
                 ir_instruction_index: 0,
                 node_id: NodeId(0),
-                span: Span::new(
-                    Position { line: 1, column: 1 },
-                    Position { line: 1, column: 2 },
-                ),
+                span: Span::new(Position { line: 1, column: 1 }, Position { line: 1, column: 2 }),
             },
         }
     }
@@ -691,13 +746,17 @@ mod tests {
     fn test_valid_forward_jump() {
         let mut program = BytecodeProgram::default();
 
-        program.instructions.push(make_instruction(Opcode::Jump {
-            target: InstructionIndex(1),
-        }));
+        program.instructions.push(
+            make_instruction(Opcode::Jump {
+                target: InstructionIndex(1),
+            })
+        );
 
-        program.instructions.push(make_instruction(Opcode::Print {
-            value_type: SemanticType::Int,
-        }));
+        program.instructions.push(
+            make_instruction(Opcode::Print {
+                value_type: SemanticType::Int,
+            })
+        );
 
         let errors = BytecodeValidator::validate_jump_targets(&program);
 
@@ -708,9 +767,11 @@ mod tests {
     fn test_jump_to_end_of_program_is_valid() {
         let mut program = BytecodeProgram::default();
 
-        program.instructions.push(make_instruction(Opcode::Jump {
-            target: InstructionIndex(1),
-        }));
+        program.instructions.push(
+            make_instruction(Opcode::Jump {
+                target: InstructionIndex(1),
+            })
+        );
 
         let errors = BytecodeValidator::validate_jump_targets(&program);
 
@@ -721,9 +782,11 @@ mod tests {
     fn test_jump_beyond_program_is_invalid() {
         let mut program = BytecodeProgram::default();
 
-        program.instructions.push(make_instruction(Opcode::Jump {
-            target: InstructionIndex(2),
-        }));
+        program.instructions.push(
+            make_instruction(Opcode::Jump {
+                target: InstructionIndex(2),
+            })
+        );
 
         let errors = BytecodeValidator::validate_jump_targets(&program);
 
@@ -734,11 +797,11 @@ mod tests {
     fn test_conditional_jump_beyond_program_is_invalid() {
         let mut program = BytecodeProgram::default();
 
-        program
-            .instructions
-            .push(make_instruction(Opcode::JumpIfFalse {
+        program.instructions.push(
+            make_instruction(Opcode::JumpIfFalse {
                 target: InstructionIndex(10),
-            }));
+            })
+        );
 
         let errors = BytecodeValidator::validate_jump_targets(&program);
 
@@ -749,9 +812,7 @@ mod tests {
     fn test_invalid_slot_reference_is_detected() {
         let mut program = BytecodeProgram::default();
 
-        program
-            .instructions
-            .push(make_instruction(Opcode::LoadSlot(SlotId(10))));
+        program.instructions.push(make_instruction(Opcode::LoadSlot(SlotId(10))));
 
         let errors = BytecodeValidator::validate_instruction_slots(&program);
 
@@ -772,9 +833,7 @@ mod tests {
 
         program.variable_slots.insert(symbol, SlotId(0));
 
-        program
-            .instructions
-            .push(make_instruction(Opcode::LoadSlot(SlotId(0))));
+        program.instructions.push(make_instruction(Opcode::LoadSlot(SlotId(0))));
 
         let errors = BytecodeValidator::validate_instruction_slots(&program);
 
@@ -789,11 +848,12 @@ mod tests {
                 make_instruction(Opcode::PushConstant(Literal::Integer(20))),
                 make_instruction(Opcode::Binary {
                     operator: BinaryOp::Add,
-                    operand_type: SemanticType::Int,
+                    left_type: SemanticType::Int,
+                    right_type: SemanticType::Int,
                 }),
                 make_instruction(Opcode::Print {
                     value_type: SemanticType::Int,
-                }),
+                })
             ],
             ..Default::default()
         };
@@ -815,13 +875,35 @@ mod tests {
 
         program.instructions = vec![
             make_instruction(Opcode::PushConstant(Literal::String("hello".into()))),
-            make_instruction(Opcode::StoreSlot(SlotId(0))),
+            make_instruction(Opcode::StoreSlot(SlotId(0)))
         ];
 
         let errors = BytecodeValidator::validate_stack_types(&program);
 
         assert_eq!(errors.len(), 1);
         assert!(errors[0].message.contains("Store type mismatch"));
+    }
+
+    #[test]
+    fn test_valid_mixed_type_string_concatenation() {
+        let program = BytecodeProgram {
+            instructions: vec![
+                make_instruction(Opcode::PushConstant(Literal::String("value=".into()))),
+                make_instruction(Opcode::PushConstant(Literal::Integer(42))),
+                make_instruction(Opcode::Binary {
+                    operator: BinaryOp::Add,
+                    left_type: SemanticType::String,
+                    right_type: SemanticType::Int,
+                }),
+                make_instruction(Opcode::Print {
+                    value_type: SemanticType::String,
+                })
+            ],
+            ..Default::default()
+        };
+
+        let errors = BytecodeValidator::validate_stack_types(&program);
+        assert!(errors.is_empty(), "{errors:#?}");
     }
 
     #[test]
@@ -832,8 +914,9 @@ mod tests {
                 make_instruction(Opcode::PushConstant(Literal::Boolean(true))),
                 make_instruction(Opcode::Binary {
                     operator: BinaryOp::Add,
-                    operand_type: SemanticType::Int,
-                }),
+                    left_type: SemanticType::Int,
+                    right_type: SemanticType::Int,
+                })
             ],
             ..Default::default()
         };
@@ -852,7 +935,7 @@ mod tests {
                 make_instruction(Opcode::Unary {
                     operator: crate::parser::ast::UnaryOp::Negate,
                     operand_type: SemanticType::String,
-                }),
+                })
             ],
             ..Default::default()
         };
@@ -869,7 +952,7 @@ mod tests {
                 make_instruction(Opcode::PushConstant(Literal::Boolean(true))),
                 make_instruction(Opcode::Print {
                     value_type: SemanticType::Int,
-                }),
+                })
             ],
             ..Default::default()
         };
@@ -887,7 +970,7 @@ mod tests {
                 make_instruction(Opcode::PushConstant(Literal::Integer(10))),
                 make_instruction(Opcode::JumpIfFalse {
                     target: InstructionIndex(2),
-                }),
+                })
             ],
             ..Default::default()
         };
@@ -913,7 +996,7 @@ mod tests {
                 make_instruction(Opcode::PushConstant(Literal::Integer(20))),
                 make_instruction(Opcode::Print {
                     value_type: SemanticType::Int,
-                }),
+                })
             ],
             ..Default::default()
         };
@@ -938,7 +1021,7 @@ mod tests {
                 make_instruction(Opcode::PushConstant(Literal::String("hello".into()))),
                 make_instruction(Opcode::Print {
                     value_type: SemanticType::Int,
-                }),
+                })
             ],
             ..Default::default()
         };
@@ -946,9 +1029,7 @@ mod tests {
         let errors = BytecodeValidator::validate_stack_types(&program);
 
         assert!(
-            errors
-                .iter()
-                .any(|error| error.message.contains("Inconsistent stack types")),
+            errors.iter().any(|error| error.message.contains("Inconsistent stack types")),
             "{errors:#?}"
         );
     }
@@ -963,7 +1044,7 @@ mod tests {
                 }),
                 make_instruction(Opcode::Jump {
                     target: InstructionIndex(0),
-                }),
+                })
             ],
             ..Default::default()
         };
@@ -984,7 +1065,7 @@ mod tests {
                 make_instruction(Opcode::PushConstant(Literal::Integer(10))),
                 make_instruction(Opcode::Jump {
                     target: InstructionIndex(0),
-                }),
+                })
             ],
             ..Default::default()
         };
@@ -992,9 +1073,7 @@ mod tests {
         let errors = BytecodeValidator::validate_stack_types(&program);
 
         assert!(
-            errors
-                .iter()
-                .any(|error| error.message.contains("Inconsistent stack types")),
+            errors.iter().any(|error| error.message.contains("Inconsistent stack types")),
             "{errors:#?}"
         );
     }
@@ -1008,11 +1087,7 @@ mod tests {
 
         let errors = BytecodeValidator::validate_stack_types(&program);
 
-        assert!(
-            errors
-                .iter()
-                .any(|error| { error.message.contains("terminates with 1 value") })
-        );
+        assert!(errors.iter().any(|error| { error.message.contains("terminates with 1 value") }));
     }
 
     #[test]
@@ -1031,7 +1106,7 @@ mod tests {
                 make_instruction(Opcode::PushConstant(Literal::Integer(10))),
                 make_instruction(Opcode::Print {
                     value_type: SemanticType::Int,
-                }),
+                })
             ],
             ..Default::default()
         };
@@ -1048,7 +1123,7 @@ mod tests {
                 make_instruction(Opcode::PushConstant(Literal::Integer(10))),
                 make_instruction(Opcode::Print {
                     value_type: SemanticType::Int,
-                }),
+                })
             ],
             ..Default::default()
         };
@@ -1061,18 +1136,18 @@ mod tests {
     #[test]
     fn test_combined_validator_rejects_invalid_jump() {
         let program = BytecodeProgram {
-            instructions: vec![make_instruction(Opcode::Jump {
-                target: InstructionIndex(10),
-            })],
+            instructions: vec![
+                make_instruction(Opcode::Jump {
+                    target: InstructionIndex(10),
+                })
+            ],
             ..Default::default()
         };
 
         let errors = BytecodeValidator::validate(&program);
 
         assert!(
-            errors
-                .iter()
-                .any(|error| error.message.contains("Jump target")),
+            errors.iter().any(|error| error.message.contains("Jump target")),
             "{errors:#?}"
         );
     }
@@ -1087,9 +1162,7 @@ mod tests {
         let errors = BytecodeValidator::validate(&program);
 
         assert!(
-            errors
-                .iter()
-                .any(|error| error.message.contains("invalid slot")),
+            errors.iter().any(|error| error.message.contains("invalid slot")),
             "{errors:#?}"
         );
     }
@@ -1104,9 +1177,7 @@ mod tests {
         let errors = BytecodeValidator::validate(&program);
 
         assert!(
-            errors
-                .iter()
-                .any(|error| error.message.contains("terminates")),
+            errors.iter().any(|error| error.message.contains("terminates")),
             "{errors:#?}"
         );
     }
@@ -1131,7 +1202,7 @@ mod tests {
                 make_instruction(Opcode::Jump {
                     target: InstructionIndex(2),
                 }),
-                make_instruction(Opcode::LoadSlot(SlotId(10))),
+                make_instruction(Opcode::LoadSlot(SlotId(10)))
             ],
             ..Default::default()
         };
@@ -1139,9 +1210,11 @@ mod tests {
         let errors = BytecodeValidator::validate(&program);
 
         assert!(
-            errors.iter().any(|error| {
-                error.instruction_index == Some(1) && error.message.contains("invalid slot")
-            }),
+            errors
+                .iter()
+                .any(|error| {
+                    error.instruction_index == Some(1) && error.message.contains("invalid slot")
+                }),
             "{errors:#?}"
         );
     }
@@ -1166,8 +1239,9 @@ mod tests {
                 make_instruction(Opcode::PushConstant(Literal::Integer(10))),
                 make_instruction(Opcode::Binary {
                     operator: BinaryOp::Add,
-                    operand_type: SemanticType::Int,
-                }),
+                    left_type: SemanticType::Int,
+                    right_type: SemanticType::Int,
+                })
             ],
             ..Default::default()
         };
