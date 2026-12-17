@@ -427,3 +427,60 @@ fn version_flag_displays_version_and_returns_success() {
     assert!(output.status.success());
     assert!(stdout.contains(env!("CARGO_PKG_VERSION")));
 }
+
+#[test]
+fn absolute_source_path_with_spaces_works_from_another_directory() {
+    let test_id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
+
+    let test_dir = std::env::temp_dir().join(format!(
+        "nexus_path_test_{}_{}",
+        std::process::id(),
+        test_id
+    ));
+
+    let source_dir = test_dir.join("examples with spaces");
+    let source_path = source_dir.join("hello world.nxs");
+
+    std::fs::create_dir_all(&source_dir).expect("Failed to create source directory");
+
+    std::fs::write(&source_path, "print(42);").expect("Failed to write source file");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_nexus"))
+        .arg(&source_path)
+        .current_dir(&test_dir)
+        .output()
+        .expect("Failed to execute NEXUS");
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(
+        output.status.success(),
+        "NEXUS failed.\nstdout:\n{}\nstderr:\n{}",
+        stdout,
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    assert!(
+        stdout.contains("42"),
+        "Expected program output 42.\nstdout:\n{}",
+        stdout
+    );
+
+    let expected_reports = [
+        "hello world_lexer.txt",
+        "hello world_parser.txt",
+        "hello world_semantic.txt",
+        "hello world_ir.txt",
+        "hello world_bytecode.txt",
+    ];
+
+    for report in expected_reports {
+        assert!(
+            source_dir.join(report).exists(),
+            "Expected report '{}' beside the source file",
+            report
+        );
+    }
+
+    std::fs::remove_dir_all(&test_dir).expect("Failed to remove temporary test directory");
+}
