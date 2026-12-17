@@ -2,17 +2,28 @@
 
 ## 1. Introduction
 
-This document specifies the lexical, syntactic, and semantic features currently implemented in the NEXUS programming language.
+NEXUS is a statically typed programming language implemented in Rust. It supports variable declarations, assignments, expressions, conditional statements, loops, and output through print statements.
 
-NEXUS is a statically typed programming language under development. Its current front end consists of:
+The language currently supports four data types:
 
-1. **Lexical Analysis:** Converts source code into tokens.
-2. **Syntax Analysis:** Parses tokens and constructs an Abstract Syntax Tree (AST).
-3. **Semantic Analysis:** Checks variable declarations, scope rules, type compatibility, and expression validity.
+- `int`
+- `float`
+- `bool`
+- `string`
 
-This reference documents the accepted source syntax, expression precedence, AST structure, type system, scope behavior, and error handling.
+NEXUS programs are processed through a multi-stage compiler consisting of:
 
-Code generation, optimization, bytecode generation, and execution by a virtual machine are not yet implemented.
+1. Lexical analysis.
+2. Syntax analysis and AST construction.
+3. Semantic analysis.
+4. Intermediate representation generation.
+5. Code optimization.
+6. Bytecode generation and validation.
+7. Execution through the NEXUS virtual machine.
+
+This document specifies the language's lexical structure, grammar, operators, type system, scope rules, and supported constructs.
+
+It also documents syntax and language features that are not currently supported.
 
 ---
 
@@ -183,9 +194,9 @@ These operators are recognized by the lexer but are **not currently accepted by 
 ### 4.5 Logical Operators
 
 | Symbol | Token  |
-| ------ | ------ | --- | ---- |
+| ------ | ------ |
 | `&&`   | AndAnd |
-| `      |        | `   | OrOr |
+| `||`   | OrOr   |
 | `!`    | Bang   |
 
 ### 4.6 Assignment
@@ -381,14 +392,14 @@ primary                 → INTEGER
 Operators at higher levels in this table bind more tightly.
 
 | Precedence (highest first) | Operators            | Associativity |
-| -------------------------- | -------------------- | ------------- | --- | ---- |
+| -------------------------- | -------------------- | ------------- |
 | 1                          | Unary `!`, `-`       | Right         |
 | 2                          | `*`, `/`, `%`        | Left          |
 | 3                          | `+`, `-`             | Left          |
 | 4                          | `<`, `>`, `<=`, `>=` | Left          |
 | 5                          | `==`, `!=`           | Left          |
 | 6                          | `&&`                 | Left          |
-| 7                          | `                    |               | `   | Left |
+| 7                          | `||`                 | Left          |
 
 For example:
 
@@ -439,7 +450,13 @@ NEXUS uses four static types:
 | `bool`     | Bool          | Boolean values        |
 | `string`   | String        | Text values           |
 
-Types are not implicitly converted. An integer expression cannot be used where a float is expected, or vice versa, unless a future language feature explicitly introduces conversions.
+NEXUS uses strict type checking for declarations, assignments, and most operations.
+
+There are no general implicit conversions between numeric types. For example, an integer cannot automatically be converted to a float during arithmetic.
+
+String concatenation is a special case: when either operand of the `+` operator is a string, the other operand is converted to its textual representation. The result is a string.
+
+This behavior is described in Section 8.4.
 
 ### 8.2 Variable Declaration
 
@@ -495,39 +512,73 @@ age = "twenty";
 
 The assigned expression has type `string`, while `age` requires `int`.
 
-### 8.4 Arithmetic Operations
+### 8.4 Arithmetic and String Concatenation
 
 Arithmetic operations require compatible operand types.
 
-| Operator | Accepted operands  | Result   |
-| -------- | ------------------ | -------- |
-| `+`      | `int`, `int`       | `int`    |
-| `+`      | `float`, `float`   | `float`  |
-| `+`      | `string`, `string` | `string` |
-| `-`      | `int`, `int`       | `int`    |
-| `-`      | `float`, `float`   | `float`  |
-| `*`      | `int`, `int`       | `int`    |
-| `*`      | `float`, `float`   | `float`  |
-| `/`      | `int`, `int`       | `int`    |
-| `/`      | `float`, `float`   | `float`  |
-| `%`      | `int`, `int`       | `int`    |
+| Operator | Accepted operands             | Result   |
+| -------- | ------------------------------ | -------- |
+| `+`      | `int`, `int`                   | `int`    |
+| `+`      | `float`, `float`               | `float`  |
+| `+`      | `string`, `string`             | `string` |
+| `+`      | `string` with any supported type | `string` |
+| `+`      | Any supported type with `string` | `string` |
+| `-`      | `int`, `int`                   | `int`    |
+| `-`      | `float`, `float`               | `float`  |
+| `*`      | `int`, `int`                   | `int`    |
+| `*`      | `float`, `float`               | `float`  |
+| `/`      | `int`, `int`                   | `int`    |
+| `/`      | `float`, `float`               | `float`  |
+| `%`      | `int`, `int`                   | `int`    |
+
+#### String Concatenation
+
+The `+` operator performs string concatenation when at least one operand has type `string`.
+
+Non-string operands are converted to their textual representation before concatenation.
 
 Examples:
 
 ```nexus
+let name: string = "NEXUS";
+let age: int = 20;
+let height: float = 1.75;
+let active: bool = true;
+
+print("Hello " + name);
+print("Age: " + age);
+print("Height: " + height);
+print(active + " is active");
+print(age + " years old");
+```nexus
+
+String concatenation works regardless of which operand is the string.
+
+#### Numeric Arithmetic
+When neither operand is a string, normal arithmetic type rules apply.
+
+Examples:
+```nexus
 let total: int = 10 + 20;
 let average: float = 10.5 + 2.5;
-let message: string = "Hello " + "NEXUS";
 let remainder: int = 10 % 3;
-```
+```nexus
 
 Mixing integer and floating-point operands is not allowed:
 
 ```nexus
 let result: float = 10 + 2.5;
-```
+```nexus
 
 This expression is rejected because the operands have different types.
+
+Other incompatible combinations remain invalid:
+
+```nexus
+print(10 + true);
+```nexus
+
+This expression is rejected because neither operand is a string and the operands have incompatible types.
 
 ### 8.5 Comparison and Equality Operations
 
@@ -851,9 +902,10 @@ These are lexer-recognized tokens, not currently supported NEXUS language statem
 
 ---
 
+
 ## 14. Complete Example Program
 
-The following program demonstrates the currently implemented language features, including typed declarations, assignments, output, conditions, blocks, loops, and valid semantic operations.
+The following program demonstrates the currently supported language features.
 
 ```nexus
 let age: int = 20;
@@ -863,6 +915,9 @@ let name: string = "NEXUS";
 let height: float = 1.75;
 
 print("Hello, " + name);
+print("Age: " + age);
+print("Height: " + height);
+print(active + " is active");
 
 if (age >= 18 && active) {
     print("Access allowed");
@@ -871,17 +926,17 @@ if (age >= 18 && active) {
 }
 
 while (count < 3) {
-    print(count);
+    print("Count: " + count);
     count = count + 1;
 }
 
 {
     let age: float = 20.5;
-    print(age);
+    print("Inner age: " + age);
 }
 
-print(age);
-```
+print("Original age: " + age);
+```nexus
 
 This program demonstrates:
 
@@ -895,13 +950,15 @@ This program demonstrates:
 - Nested scopes and variable shadowing.
 - Variable assignment and resolution.
 
-The program can be processed by the implemented lexer, parser, and semantic analyzer. It is analyzed and reported, but it is not yet executed because code generation and runtime execution have not been implemented.
+The program can be compiled and executed by the NEXUS compiler.
 
 ---
 
 ## 15. Current Implementation Limitations
 
-The following features are outside the current implementation:
+NEXUS currently supports a limited set of language constructs.
+
+The following features are not currently implemented:
 
 - Increment and decrement statements.
 - Compound assignment statements.
@@ -912,8 +969,8 @@ The following features are outside the current implementation:
 - Input statements.
 - Standalone expression statements.
 - Code generation and bytecode.
-- Runtime execution through a virtual machine.
-- Compiler optimizations.
+- Function parameters and return values.
+- Advanced runtime facilities.
 
 These features may be considered in later versions of NEXUS.
 
