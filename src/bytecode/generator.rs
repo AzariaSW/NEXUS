@@ -1,15 +1,15 @@
 use std::collections::HashMap;
 
-use crate::ir::instruction::{ InstructionKind, IrInstruction };
-use crate::ir::operand::{ LabelId, Operand, Place };
+use crate::ir::instruction::{InstructionKind, IrInstruction};
+use crate::ir::operand::{LabelId, Operand, Place};
 use crate::ir::program::IrProgram;
-use crate::parser::ast::{ NodeId, Position, Span };
+use crate::parser::ast::{NodeId, Position, Span};
 use crate::semantic::analyzer::SemanticResult;
 use crate::semantic::types::SemanticType;
 
 use super::error::BytecodeError;
-use super::instruction::{ BytecodeInstruction, BytecodeSource, InstructionIndex, Opcode };
-use super::program::{ BytecodeProgram, Slot, SlotId, SlotKind };
+use super::instruction::{BytecodeInstruction, BytecodeSource, InstructionIndex, Opcode};
+use super::program::{BytecodeProgram, Slot, SlotId, SlotKind};
 
 /// Result of translating IR into bytecode.
 ///
@@ -52,7 +52,7 @@ impl BytecodeGenerator {
     pub fn generate(
         mut self,
         ir: &IrProgram,
-        semantic: &SemanticResult
+        semantic: &SemanticResult,
     ) -> BytecodeGenerationResult {
         self.allocate_slots(ir, semantic);
 
@@ -62,7 +62,11 @@ impl BytecodeGenerator {
 
         self.resolve_jumps();
 
-        let program = if self.errors.is_empty() { Some(self.program) } else { None };
+        let program = if self.errors.is_empty() {
+            Some(self.program)
+        } else {
+            None
+        };
 
         BytecodeGenerationResult {
             program,
@@ -80,9 +84,9 @@ impl BytecodeGenerator {
 
         for symbol in symbols {
             let Some(slot_id) = self.next_slot_id() else {
-                self.errors.push(
-                    Self::allocation_error("Storage slot limit exceeded while allocating variables")
-                );
+                self.errors.push(Self::allocation_error(
+                    "Storage slot limit exceeded while allocating variables",
+                ));
                 return;
             };
 
@@ -100,11 +104,9 @@ impl BytecodeGenerator {
 
         for (temp_id, ty) in temporaries {
             let Some(slot_id) = self.next_slot_id() else {
-                self.errors.push(
-                    Self::allocation_error(
-                        "Storage slot limit exceeded while allocating temporaries"
-                    )
-                );
+                self.errors.push(Self::allocation_error(
+                    "Storage slot limit exceeded while allocating temporaries",
+                ));
                 return;
             };
 
@@ -123,10 +125,15 @@ impl BytecodeGenerator {
     }
 
     fn allocation_error(message: &str) -> BytecodeError {
-        BytecodeError::new(message, 0, NodeId(0), Span {
-            start: Position { line: 1, column: 1 },
-            end: Position { line: 1, column: 1 },
-        })
+        BytecodeError::new(
+            message,
+            0,
+            NodeId(0),
+            Span {
+                start: Position { line: 1, column: 1 },
+                end: Position { line: 1, column: 1 },
+            },
+        )
     }
 
     fn source_info(instruction_index: usize, instruction: &IrInstruction) -> BytecodeSource {
@@ -141,28 +148,28 @@ impl BytecodeGenerator {
         &mut self,
         instruction_index: usize,
         instruction: &IrInstruction,
-        message: impl Into<String>
+        message: impl Into<String>,
     ) {
-        self.errors.push(
-            BytecodeError::new(
-                message,
-                instruction_index,
-                instruction.source.node_id,
-                instruction.source.span
-            )
-        );
+        self.errors.push(BytecodeError::new(
+            message,
+            instruction_index,
+            instruction.source.node_id,
+            instruction.source.span,
+        ));
     }
 
     fn emit(
         &mut self,
         opcodes: Vec<Opcode>,
         instruction_index: usize,
-        instruction: &IrInstruction
+        instruction: &IrInstruction,
     ) {
         let source = Self::source_info(instruction_index, instruction);
 
         for opcode in opcodes {
-            self.program.instructions.push(BytecodeInstruction { opcode, source });
+            self.program
+                .instructions
+                .push(BytecodeInstruction { opcode, source });
         }
     }
 
@@ -171,21 +178,22 @@ impl BytecodeGenerator {
         index: usize,
         instruction: &IrInstruction,
         ir: &IrProgram,
-        semantic: &SemanticResult
+        semantic: &SemanticResult,
     ) {
         match &instruction.kind {
-            InstructionKind::Move { destination, source } => {
+            InstructionKind::Move {
+                destination,
+                source,
+            } => {
                 let destination_type = self.place_type(*destination, ir, semantic);
                 let source_type = self.operand_type(source, ir, semantic);
 
-                let (Some(destination_type), Some(source_type)) = (
-                    destination_type,
-                    source_type,
-                ) else {
+                let (Some(destination_type), Some(source_type)) = (destination_type, source_type)
+                else {
                     self.report_error(
                         index,
                         instruction,
-                        "Could not determine the type of a move operand"
+                        "Could not determine the type of a move operand",
                     );
                     return;
                 };
@@ -196,9 +204,8 @@ impl BytecodeGenerator {
                         instruction,
                         format!(
                             "Move type mismatch: destination is {:?}, source is {:?}",
-                            destination_type,
-                            source_type
-                        )
+                            destination_type, source_type
+                        ),
                     );
                     return;
                 }
@@ -207,7 +214,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        "Could not find a storage slot for the move source"
+                        "Could not find a storage slot for the move source",
                     );
                     return;
                 };
@@ -216,7 +223,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        "Could not find a storage slot for the move destination"
+                        "Could not find a storage slot for the move destination",
                     );
                     return;
                 };
@@ -224,12 +231,16 @@ impl BytecodeGenerator {
                 self.emit(vec![load, store], index, instruction);
             }
 
-            InstructionKind::Unary { destination, operator, operand } => {
+            InstructionKind::Unary {
+                destination,
+                operator,
+                operand,
+            } => {
                 let Some(operand_type) = self.operand_type(operand, ir, semantic) else {
                     self.report_error(
                         index,
                         instruction,
-                        "Could not determine the unary operand type"
+                        "Could not determine the unary operand type",
                     );
                     return;
                 };
@@ -238,7 +249,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        format!("Missing type for temporary {:?}", destination)
+                        format!("Missing type for temporary {:?}", destination),
                     );
                     return;
                 };
@@ -255,7 +266,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        "Unary operation result type does not match destination type"
+                        "Unary operation result type does not match destination type",
                     );
                     return;
                 }
@@ -264,7 +275,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        "Could not find a storage slot for the unary operand"
+                        "Could not find a storage slot for the unary operand",
                     );
                     return;
                 };
@@ -273,7 +284,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        "Could not find a storage slot for the unary destination"
+                        "Could not find a storage slot for the unary destination",
                     );
                     return;
                 };
@@ -285,14 +296,19 @@ impl BytecodeGenerator {
                             operator: *operator,
                             operand_type,
                         },
-                        store
+                        store,
                     ],
                     index,
-                    instruction
+                    instruction,
                 );
             }
 
-            InstructionKind::Binary { destination, left, operator, right } => {
+            InstructionKind::Binary {
+                destination,
+                left,
+                operator,
+                right,
+            } => {
                 let left_type = self.operand_type(left, ir, semantic);
                 let right_type = self.operand_type(right, ir, semantic);
 
@@ -300,7 +316,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        "Could not determine the binary operand types"
+                        "Could not determine the binary operand types",
                     );
                     return;
                 };
@@ -309,7 +325,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        format!("Missing type for temporary {:?}", destination)
+                        format!("Missing type for temporary {:?}", destination),
                     );
                     return;
                 };
@@ -326,7 +342,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        "Binary operation result type does not match destination type"
+                        "Binary operation result type does not match destination type",
                     );
                     return;
                 }
@@ -339,7 +355,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        "Could not resolve a storage slot for a binary operation"
+                        "Could not resolve a storage slot for a binary operation",
                     );
                     return;
                 };
@@ -353,10 +369,10 @@ impl BytecodeGenerator {
                             left_type,
                             right_type,
                         },
-                        store
+                        store,
                     ],
                     index,
-                    instruction
+                    instruction,
                 );
             }
 
@@ -365,7 +381,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        "Could not determine the type of the printed value"
+                        "Could not determine the type of the printed value",
                     );
                     return;
                 };
@@ -374,7 +390,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        "Could not find a storage slot for the printed value"
+                        "Could not find a storage slot for the printed value",
                     );
                     return;
                 };
@@ -389,7 +405,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        format!("Duplicate IR label {:?}", label_id)
+                        format!("Duplicate IR label {:?}", label_id),
                     );
                 }
             }
@@ -402,7 +418,7 @@ impl BytecodeGenerator {
                         target: InstructionIndex(usize::MAX),
                     }],
                     index,
-                    instruction
+                    instruction,
                 );
 
                 self.pending_jumps.push(PendingJump {
@@ -417,7 +433,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        "Could not determine the conditional jump type"
+                        "Could not determine the conditional jump type",
                     );
                     return;
                 };
@@ -426,7 +442,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        "Conditional jump requires a Boolean condition"
+                        "Conditional jump requires a Boolean condition",
                     );
                     return;
                 }
@@ -435,7 +451,7 @@ impl BytecodeGenerator {
                     self.report_error(
                         index,
                         instruction,
-                        "Could not find a storage slot for the jump condition"
+                        "Could not find a storage slot for the jump condition",
                     );
                     return;
                 };
@@ -443,11 +459,14 @@ impl BytecodeGenerator {
                 let jump_index = self.program.instructions.len() + 1;
 
                 self.emit(
-                    vec![load, Opcode::JumpIfFalse {
-                        target: InstructionIndex(usize::MAX),
-                    }],
+                    vec![
+                        load,
+                        Opcode::JumpIfFalse {
+                            target: InstructionIndex(usize::MAX),
+                        },
+                    ],
                     index,
-                    instruction
+                    instruction,
                 );
 
                 self.pending_jumps.push(PendingJump {
@@ -463,8 +482,10 @@ impl BytecodeGenerator {
         match operand {
             Operand::Constant(value) => Some(Opcode::PushConstant(value.clone())),
 
-            Operand::Variable(symbol_id) =>
-                self.program.slot_for_symbol(*symbol_id).map(Opcode::LoadSlot),
+            Operand::Variable(symbol_id) => self
+                .program
+                .slot_for_symbol(*symbol_id)
+                .map(Opcode::LoadSlot),
 
             Operand::Temporary(temp_id) => {
                 self.program.slot_for_temp(*temp_id).map(Opcode::LoadSlot)
@@ -474,8 +495,10 @@ impl BytecodeGenerator {
 
     fn store_place(&self, place: Place) -> Option<Opcode> {
         match place {
-            Place::Variable(symbol_id) =>
-                self.program.slot_for_symbol(symbol_id).map(Opcode::StoreSlot),
+            Place::Variable(symbol_id) => self
+                .program
+                .slot_for_symbol(symbol_id)
+                .map(Opcode::StoreSlot),
 
             Place::Temporary(temp_id) => self.program.slot_for_temp(temp_id).map(Opcode::StoreSlot),
         }
@@ -485,16 +508,16 @@ impl BytecodeGenerator {
         &self,
         operand: &Operand,
         ir: &IrProgram,
-        semantic: &SemanticResult
+        semantic: &SemanticResult,
     ) -> Option<SemanticType> {
         match operand {
             Operand::Constant(literal) => Some(SemanticType::from_literal(literal)),
 
-            Operand::Variable(symbol_id) =>
-                semantic.symbols
-                    .iter()
-                    .find(|symbol| symbol.id == *symbol_id)
-                    .map(|symbol| symbol.ty),
+            Operand::Variable(symbol_id) => semantic
+                .symbols
+                .iter()
+                .find(|symbol| symbol.id == *symbol_id)
+                .map(|symbol| symbol.ty),
 
             Operand::Temporary(temp_id) => ir.temporary_types.get(temp_id).copied(),
         }
@@ -504,14 +527,14 @@ impl BytecodeGenerator {
         &self,
         place: Place,
         ir: &IrProgram,
-        semantic: &SemanticResult
+        semantic: &SemanticResult,
     ) -> Option<SemanticType> {
         match place {
-            Place::Variable(symbol_id) =>
-                semantic.symbols
-                    .iter()
-                    .find(|symbol| symbol.id == symbol_id)
-                    .map(|symbol| symbol.ty),
+            Place::Variable(symbol_id) => semantic
+                .symbols
+                .iter()
+                .find(|symbol| symbol.id == symbol_id)
+                .map(|symbol| symbol.ty),
 
             Place::Temporary(temp_id) => ir.temporary_types.get(&temp_id).copied(),
         }
@@ -521,46 +544,43 @@ impl BytecodeGenerator {
     fn resolve_jumps(&mut self) {
         for pending in &self.pending_jumps {
             let Some(target) = self.labels.get(&pending.label_id).copied() else {
-                self.errors.push(
-                    BytecodeError::new(
-                        format!("Unresolved IR label {:?}", pending.label_id),
-                        pending.source.ir_instruction_index,
-                        pending.source.node_id,
-                        pending.source.span
-                    )
-                );
+                self.errors.push(BytecodeError::new(
+                    format!("Unresolved IR label {:?}", pending.label_id),
+                    pending.source.ir_instruction_index,
+                    pending.source.node_id,
+                    pending.source.span,
+                ));
                 continue;
             };
 
-            let Some(instruction) = self.program.instructions.get_mut(
-                pending.instruction_index
-            ) else {
-                self.errors.push(
-                    BytecodeError::new(
-                        "Internal bytecode jump index is invalid",
-                        pending.source.ir_instruction_index,
-                        pending.source.node_id,
-                        pending.source.span
-                    )
-                );
+            let Some(instruction) = self.program.instructions.get_mut(pending.instruction_index)
+            else {
+                self.errors.push(BytecodeError::new(
+                    "Internal bytecode jump index is invalid",
+                    pending.source.ir_instruction_index,
+                    pending.source.node_id,
+                    pending.source.span,
+                ));
                 continue;
             };
 
             match &mut instruction.opcode {
-                | Opcode::Jump { target: jump_target }
-                | Opcode::JumpIfFalse { target: jump_target } => {
+                Opcode::Jump {
+                    target: jump_target,
+                }
+                | Opcode::JumpIfFalse {
+                    target: jump_target,
+                } => {
                     *jump_target = target;
                 }
 
                 _ => {
-                    self.errors.push(
-                        BytecodeError::new(
-                            "Pending jump does not point to a jump instruction",
-                            pending.source.ir_instruction_index,
-                            pending.source.node_id,
-                            pending.source.span
-                        )
-                    );
+                    self.errors.push(BytecodeError::new(
+                        "Pending jump does not point to a jump instruction",
+                        pending.source.ir_instruction_index,
+                        pending.source.node_id,
+                        pending.source.span,
+                    ));
                 }
             }
         }
@@ -572,10 +592,10 @@ mod tests {
     use super::*;
 
     use crate::bytecode::validator::BytecodeValidator;
-    use crate::ir::instruction::{ InstructionKind, IrInstruction, SourceInfo };
-    use crate::ir::operand::{ LabelId, Operand, Place, TempId };
+    use crate::ir::instruction::{InstructionKind, IrInstruction, SourceInfo};
+    use crate::ir::operand::{LabelId, Operand, Place, TempId};
     use crate::lexer::token::Literal;
-    use crate::parser::ast::{ NodeId, Position, Program, Span };
+    use crate::parser::ast::{NodeId, Position, Program, Span};
     use crate::semantic::analyzer::Analyzer;
 
     fn test_source() -> SourceInfo {
@@ -586,7 +606,7 @@ mod tests {
                 Position {
                     line: 2,
                     column: 12,
-                }
+                },
             ),
         }
     }
@@ -608,12 +628,10 @@ mod tests {
 
         ir.temporary_types.insert(TempId(0), SemanticType::Int);
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::Move {
-                destination: Place::Temporary(TempId(0)),
-                source: Operand::Constant(Literal::Integer(42)),
-            })
-        );
+        ir.instructions.push(ir_instruction(InstructionKind::Move {
+            destination: Place::Temporary(TempId(0)),
+            source: Operand::Constant(Literal::Integer(42)),
+        }));
 
         let result = BytecodeGenerator::new().generate(&ir, &empty_semantic());
 
@@ -623,7 +641,10 @@ mod tests {
 
         assert_eq!(program.instructions.len(), 2);
 
-        assert_eq!(program.instructions[0].opcode, Opcode::PushConstant(Literal::Integer(42)));
+        assert_eq!(
+            program.instructions[0].opcode,
+            Opcode::PushConstant(Literal::Integer(42))
+        );
 
         assert_eq!(program.instructions[1].opcode, Opcode::StoreSlot(SlotId(0)));
     }
@@ -634,14 +655,13 @@ mod tests {
 
         ir.temporary_types.insert(TempId(0), SemanticType::Int);
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::Binary {
+        ir.instructions
+            .push(ir_instruction(InstructionKind::Binary {
                 destination: TempId(0),
                 left: Operand::Constant(Literal::Integer(10)),
                 operator: crate::parser::ast::BinaryOp::Add,
                 right: Operand::Constant(Literal::Integer(5)),
-            })
-        );
+            }));
 
         let result = BytecodeGenerator::new().generate(&ir, &empty_semantic());
 
@@ -651,15 +671,24 @@ mod tests {
 
         assert_eq!(program.instructions.len(), 4);
 
-        assert_eq!(program.instructions[0].opcode, Opcode::PushConstant(Literal::Integer(10)));
+        assert_eq!(
+            program.instructions[0].opcode,
+            Opcode::PushConstant(Literal::Integer(10))
+        );
 
-        assert_eq!(program.instructions[1].opcode, Opcode::PushConstant(Literal::Integer(5)));
+        assert_eq!(
+            program.instructions[1].opcode,
+            Opcode::PushConstant(Literal::Integer(5))
+        );
 
-        assert_eq!(program.instructions[2].opcode, Opcode::Binary {
-            operator: crate::parser::ast::BinaryOp::Add,
-            left_type: SemanticType::Int,
-            right_type: SemanticType::Int,
-        });
+        assert_eq!(
+            program.instructions[2].opcode,
+            Opcode::Binary {
+                operator: crate::parser::ast::BinaryOp::Add,
+                left_type: SemanticType::Int,
+                right_type: SemanticType::Int,
+            }
+        );
 
         assert_eq!(program.instructions[3].opcode, Opcode::StoreSlot(SlotId(0)));
     }
@@ -668,35 +697,35 @@ mod tests {
     fn test_translate_mixed_type_string_concatenation() {
         let mut ir = IrProgram::default();
         ir.temporary_types.insert(TempId(0), SemanticType::String);
-        ir.instructions.push(
-            ir_instruction(InstructionKind::Binary {
+        ir.instructions
+            .push(ir_instruction(InstructionKind::Binary {
                 destination: TempId(0),
                 left: Operand::Constant(Literal::String("value=".into())),
                 operator: crate::parser::ast::BinaryOp::Add,
                 right: Operand::Constant(Literal::Integer(42)),
-            })
-        );
+            }));
 
         let result = BytecodeGenerator::new().generate(&ir, &empty_semantic());
         assert!(result.errors.is_empty(), "{:#?}", result.errors);
         let program = result.program.unwrap();
 
-        assert_eq!(program.instructions[2].opcode, Opcode::Binary {
-            operator: crate::parser::ast::BinaryOp::Add,
-            left_type: SemanticType::String,
-            right_type: SemanticType::Int,
-        });
+        assert_eq!(
+            program.instructions[2].opcode,
+            Opcode::Binary {
+                operator: crate::parser::ast::BinaryOp::Add,
+                left_type: SemanticType::String,
+                right_type: SemanticType::Int,
+            }
+        );
     }
 
     #[test]
     fn test_translate_print_constant() {
         let mut ir = IrProgram::default();
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::Print {
-                value: Operand::Constant(Literal::Boolean(true)),
-            })
-        );
+        ir.instructions.push(ir_instruction(InstructionKind::Print {
+            value: Operand::Constant(Literal::Boolean(true)),
+        }));
 
         let result = BytecodeGenerator::new().generate(&ir, &empty_semantic());
 
@@ -706,20 +735,28 @@ mod tests {
 
         assert_eq!(program.instructions.len(), 2);
 
-        assert_eq!(program.instructions[0].opcode, Opcode::PushConstant(Literal::Boolean(true)));
+        assert_eq!(
+            program.instructions[0].opcode,
+            Opcode::PushConstant(Literal::Boolean(true))
+        );
 
-        assert_eq!(program.instructions[1].opcode, Opcode::Print {
-            value_type: SemanticType::Bool,
-        });
+        assert_eq!(
+            program.instructions[1].opcode,
+            Opcode::Print {
+                value_type: SemanticType::Bool,
+            }
+        );
     }
 
     #[test]
     fn test_resolve_forward_jump() {
         let mut ir = IrProgram::default();
 
-        ir.instructions.push(ir_instruction(InstructionKind::Jump { target: LabelId(5) }));
+        ir.instructions
+            .push(ir_instruction(InstructionKind::Jump { target: LabelId(5) }));
 
-        ir.instructions.push(ir_instruction(InstructionKind::Label(LabelId(5))));
+        ir.instructions
+            .push(ir_instruction(InstructionKind::Label(LabelId(5))));
 
         let result = BytecodeGenerator::new().generate(&ir, &empty_semantic());
 
@@ -729,18 +766,23 @@ mod tests {
 
         assert_eq!(program.instructions.len(), 1);
 
-        assert_eq!(program.instructions[0].opcode, Opcode::Jump {
-            target: InstructionIndex(1),
-        });
+        assert_eq!(
+            program.instructions[0].opcode,
+            Opcode::Jump {
+                target: InstructionIndex(1),
+            }
+        );
     }
 
     #[test]
     fn test_resolve_backward_jump() {
         let mut ir = IrProgram::default();
 
-        ir.instructions.push(ir_instruction(InstructionKind::Label(LabelId(3))));
+        ir.instructions
+            .push(ir_instruction(InstructionKind::Label(LabelId(3))));
 
-        ir.instructions.push(ir_instruction(InstructionKind::Jump { target: LabelId(3) }));
+        ir.instructions
+            .push(ir_instruction(InstructionKind::Jump { target: LabelId(3) }));
 
         let result = BytecodeGenerator::new().generate(&ir, &empty_semantic());
 
@@ -748,20 +790,21 @@ mod tests {
 
         let program = result.program.unwrap();
 
-        assert_eq!(program.instructions[0].opcode, Opcode::Jump {
-            target: InstructionIndex(0),
-        });
+        assert_eq!(
+            program.instructions[0].opcode,
+            Opcode::Jump {
+                target: InstructionIndex(0),
+            }
+        );
     }
 
     #[test]
     fn test_missing_label_returns_error() {
         let mut ir = IrProgram::default();
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::Jump {
-                target: LabelId(99),
-            })
-        );
+        ir.instructions.push(ir_instruction(InstructionKind::Jump {
+            target: LabelId(99),
+        }));
 
         let result = BytecodeGenerator::new().generate(&ir, &empty_semantic());
 
@@ -777,18 +820,20 @@ mod tests {
     fn test_missing_temporary_type_returns_error() {
         let mut ir = IrProgram::default();
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::Print {
-                value: Operand::Temporary(TempId(8)),
-            })
-        );
+        ir.instructions.push(ir_instruction(InstructionKind::Print {
+            value: Operand::Temporary(TempId(8)),
+        }));
 
         let result = BytecodeGenerator::new().generate(&ir, &empty_semantic());
 
         assert!(result.program.is_none());
         assert_eq!(result.errors.len(), 1);
 
-        assert!(result.errors[0].message.contains("Could not determine the type"));
+        assert!(
+            result.errors[0]
+                .message
+                .contains("Could not determine the type")
+        );
     }
 
     #[test]
@@ -824,20 +869,18 @@ mod tests {
     fn test_translate_conditional_jump() {
         let mut ir = IrProgram::default();
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::JumpIfFalse {
+        ir.instructions
+            .push(ir_instruction(InstructionKind::JumpIfFalse {
                 condition: Operand::Constant(Literal::Boolean(false)),
                 target: LabelId(7),
-            })
-        );
+            }));
 
-        ir.instructions.push(ir_instruction(InstructionKind::Label(LabelId(7))));
+        ir.instructions
+            .push(ir_instruction(InstructionKind::Label(LabelId(7))));
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::Print {
-                value: Operand::Constant(Literal::Integer(42)),
-            })
-        );
+        ir.instructions.push(ir_instruction(InstructionKind::Print {
+            value: Operand::Constant(Literal::Integer(42)),
+        }));
 
         let result = BytecodeGenerator::new().generate(&ir, &empty_semantic());
 
@@ -847,29 +890,40 @@ mod tests {
 
         assert_eq!(program.instructions.len(), 4);
 
-        assert_eq!(program.instructions[0].opcode, Opcode::PushConstant(Literal::Boolean(false)));
+        assert_eq!(
+            program.instructions[0].opcode,
+            Opcode::PushConstant(Literal::Boolean(false))
+        );
 
-        assert_eq!(program.instructions[1].opcode, Opcode::JumpIfFalse {
-            target: InstructionIndex(2),
-        });
+        assert_eq!(
+            program.instructions[1].opcode,
+            Opcode::JumpIfFalse {
+                target: InstructionIndex(2),
+            }
+        );
 
-        assert_eq!(program.instructions[2].opcode, Opcode::PushConstant(Literal::Integer(42)));
+        assert_eq!(
+            program.instructions[2].opcode,
+            Opcode::PushConstant(Literal::Integer(42))
+        );
 
-        assert_eq!(program.instructions[3].opcode, Opcode::Print {
-            value_type: SemanticType::Int,
-        });
+        assert_eq!(
+            program.instructions[3].opcode,
+            Opcode::Print {
+                value_type: SemanticType::Int,
+            }
+        );
     }
 
     #[test]
     fn test_conditional_jump_rejects_non_boolean_condition() {
         let mut ir = IrProgram::default();
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::JumpIfFalse {
+        ir.instructions
+            .push(ir_instruction(InstructionKind::JumpIfFalse {
                 condition: Operand::Constant(Literal::Integer(10)),
                 target: LabelId(7),
-            })
-        );
+            }));
 
         let result = BytecodeGenerator::new().generate(&ir, &empty_semantic());
 
@@ -882,13 +936,12 @@ mod tests {
     fn test_jump_to_end_of_program() {
         let mut ir = IrProgram::default();
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::Jump {
-                target: LabelId(10),
-            })
-        );
+        ir.instructions.push(ir_instruction(InstructionKind::Jump {
+            target: LabelId(10),
+        }));
 
-        ir.instructions.push(ir_instruction(InstructionKind::Label(LabelId(10))));
+        ir.instructions
+            .push(ir_instruction(InstructionKind::Label(LabelId(10))));
 
         let result = BytecodeGenerator::new().generate(&ir, &empty_semantic());
 
@@ -898,9 +951,12 @@ mod tests {
 
         assert_eq!(program.instructions.len(), 1);
 
-        assert_eq!(program.instructions[0].opcode, Opcode::Jump {
-            target: InstructionIndex(1),
-        });
+        assert_eq!(
+            program.instructions[0].opcode,
+            Opcode::Jump {
+                target: InstructionIndex(1),
+            }
+        );
     }
 
     #[test]
@@ -909,18 +965,14 @@ mod tests {
 
         ir.temporary_types.insert(TempId(0), SemanticType::Int);
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::Move {
-                destination: Place::Temporary(TempId(0)),
-                source: Operand::Constant(Literal::Integer(42)),
-            })
-        );
+        ir.instructions.push(ir_instruction(InstructionKind::Move {
+            destination: Place::Temporary(TempId(0)),
+            source: Operand::Constant(Literal::Integer(42)),
+        }));
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::Print {
-                value: Operand::Temporary(TempId(0)),
-            })
-        );
+        ir.instructions.push(ir_instruction(InstructionKind::Print {
+            value: Operand::Temporary(TempId(0)),
+        }));
 
         let generation = BytecodeGenerator::new().generate(&ir, &empty_semantic());
 
@@ -942,20 +994,17 @@ mod tests {
 
         ir.temporary_types.insert(TempId(0), SemanticType::Int);
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::Binary {
+        ir.instructions
+            .push(ir_instruction(InstructionKind::Binary {
                 destination: TempId(0),
                 left: Operand::Constant(Literal::Integer(10)),
                 operator: crate::parser::ast::BinaryOp::Add,
                 right: Operand::Constant(Literal::Integer(5)),
-            })
-        );
+            }));
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::Print {
-                value: Operand::Temporary(TempId(0)),
-            })
-        );
+        ir.instructions.push(ir_instruction(InstructionKind::Print {
+            value: Operand::Temporary(TempId(0)),
+        }));
 
         let generation = BytecodeGenerator::new().generate(&ir, &empty_semantic());
 
@@ -975,20 +1024,18 @@ mod tests {
     fn test_generated_conditional_jump_passes_validation() {
         let mut ir = IrProgram::default();
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::JumpIfFalse {
+        ir.instructions
+            .push(ir_instruction(InstructionKind::JumpIfFalse {
                 condition: Operand::Constant(Literal::Boolean(false)),
                 target: LabelId(7),
-            })
-        );
+            }));
 
-        ir.instructions.push(
-            ir_instruction(InstructionKind::Print {
-                value: Operand::Constant(Literal::Integer(42)),
-            })
-        );
+        ir.instructions.push(ir_instruction(InstructionKind::Print {
+            value: Operand::Constant(Literal::Integer(42)),
+        }));
 
-        ir.instructions.push(ir_instruction(InstructionKind::Label(LabelId(7))));
+        ir.instructions
+            .push(ir_instruction(InstructionKind::Label(LabelId(7))));
 
         let generation = BytecodeGenerator::new().generate(&ir, &empty_semantic());
 

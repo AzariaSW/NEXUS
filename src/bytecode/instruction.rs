@@ -1,5 +1,5 @@
 use crate::lexer::token::Literal;
-use crate::parser::ast::{ BinaryOp, NodeId, Span, UnaryOp };
+use crate::parser::ast::{BinaryOp, NodeId, Span, UnaryOp};
 use crate::semantic::types::SemanticType;
 
 use super::program::SlotId;
@@ -48,19 +48,13 @@ pub enum Opcode {
     },
 
     /// Print the top stack value.
-    Print {
-        value_type: SemanticType,
-    },
+    Print { value_type: SemanticType },
 
     /// Unconditional control-flow transfer.
-    Jump {
-        target: InstructionIndex,
-    },
+    Jump { target: InstructionIndex },
 
     /// Pop a Boolean value and jump if it is false.
-    JumpIfFalse {
-        target: InstructionIndex,
-    },
+    JumpIfFalse { target: InstructionIndex },
 }
 
 /// A bytecode operation together with its original source information.

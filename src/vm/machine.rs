@@ -1,6 +1,6 @@
-use crate::bytecode::instruction::{ BytecodeSource, InstructionIndex, Opcode };
-use crate::bytecode::program::{ BytecodeProgram, SlotId };
-use crate::parser::ast::{ BinaryOp, UnaryOp };
+use crate::bytecode::instruction::{BytecodeSource, InstructionIndex, Opcode};
+use crate::bytecode::program::{BytecodeProgram, SlotId};
+use crate::parser::ast::{BinaryOp, UnaryOp};
 
 use super::error::RuntimeError;
 use super::value::RuntimeValue;
@@ -63,7 +63,7 @@ impl<'a> VirtualMachine<'a> {
         &mut self,
         opcode: Opcode,
         source: BytecodeSource,
-        index: usize
+        index: usize,
     ) -> Result<bool, RuntimeError> {
         match opcode {
             Opcode::PushConstant(literal) => {
@@ -71,57 +71,47 @@ impl<'a> VirtualMachine<'a> {
             }
 
             Opcode::StoreSlot(slot_id) => {
-                let value = self.stack
-                    .last()
-                    .cloned()
-                    .ok_or_else(|| {
-                        RuntimeError::new("Operand stack underflow during StoreSlot", index, source)
-                    })?;
+                let value = self.stack.last().cloned().ok_or_else(|| {
+                    RuntimeError::new("Operand stack underflow during StoreSlot", index, source)
+                })?;
 
-                let slot = self.program
-                    .get_slot(slot_id)
-                    .ok_or_else(|| {
-                        RuntimeError::new(format!("Invalid slot ID: {}", slot_id.0), index, source)
-                    })?;
+                let slot = self.program.get_slot(slot_id).ok_or_else(|| {
+                    RuntimeError::new(format!("Invalid slot ID: {}", slot_id.0), index, source)
+                })?;
 
                 if value.semantic_type() != slot.ty {
-                    return Err(
-                        RuntimeError::new(
-                            format!(
-                                "Type mismatch when storing into slot {}: expected {:?}, found {:?}",
-                                slot_id.0,
-                                slot.ty,
-                                value.semantic_type()
-                            ),
-                            index,
-                            source
-                        )
-                    );
+                    return Err(RuntimeError::new(
+                        format!(
+                            "Type mismatch when storing into slot {}: expected {:?}, found {:?}",
+                            slot_id.0,
+                            slot.ty,
+                            value.semantic_type()
+                        ),
+                        index,
+                        source,
+                    ));
                 }
 
                 self.stack.pop();
 
-                let runtime_slot = self.slots
-                    .get_mut(slot_id.0 as usize)
-                    .ok_or_else(|| {
-                        RuntimeError::new(
-                            format!("Runtime storage missing for slot {}", slot_id.0),
-                            index,
-                            source
-                        )
-                    })?;
+                let runtime_slot = self.slots.get_mut(slot_id.0 as usize).ok_or_else(|| {
+                    RuntimeError::new(
+                        format!("Runtime storage missing for slot {}", slot_id.0),
+                        index,
+                        source,
+                    )
+                })?;
 
                 *runtime_slot = Some(value);
             }
 
             Opcode::LoadSlot(slot_id) => {
-                let slot = self.program
-                    .get_slot(slot_id)
-                    .ok_or_else(|| {
-                        RuntimeError::new(format!("Invalid slot ID: {}", slot_id.0), index, source)
-                    })?;
+                let slot = self.program.get_slot(slot_id).ok_or_else(|| {
+                    RuntimeError::new(format!("Invalid slot ID: {}", slot_id.0), index, source)
+                })?;
 
-                let value = self.slots
+                let value = self
+                    .slots
                     .get(slot_id.0 as usize)
                     .and_then(|value| value.as_ref())
                     .cloned()
@@ -129,77 +119,75 @@ impl<'a> VirtualMachine<'a> {
                         RuntimeError::new(
                             format!("Slot {} is uninitialized", slot_id.0),
                             index,
-                            source
+                            source,
                         )
                     })?;
 
                 if value.semantic_type() != slot.ty {
-                    return Err(
-                        RuntimeError::new(
-                            format!(
-                                "Runtime type mismatch in slot {}: expected {:?}, found {:?}",
-                                slot_id.0,
-                                slot.ty,
-                                value.semantic_type()
-                            ),
-                            index,
-                            source
-                        )
-                    );
+                    return Err(RuntimeError::new(
+                        format!(
+                            "Runtime type mismatch in slot {}: expected {:?}, found {:?}",
+                            slot_id.0,
+                            slot.ty,
+                            value.semantic_type()
+                        ),
+                        index,
+                        source,
+                    ));
                 }
 
                 self.stack.push(value);
             }
 
-            Opcode::Unary { operator, operand_type } => {
-                let value = self.stack
-                    .last()
-                    .cloned()
-                    .ok_or_else(|| {
-                        RuntimeError::new("Operand stack underflow during Unary", index, source)
-                    })?;
+            Opcode::Unary {
+                operator,
+                operand_type,
+            } => {
+                let value = self.stack.last().cloned().ok_or_else(|| {
+                    RuntimeError::new("Operand stack underflow during Unary", index, source)
+                })?;
 
                 if value.semantic_type() != operand_type {
-                    return Err(
-                        RuntimeError::new(
-                            "Unary operand type does not match bytecode metadata",
-                            index,
-                            source
-                        )
-                    );
+                    return Err(RuntimeError::new(
+                        "Unary operand type does not match bytecode metadata",
+                        index,
+                        source,
+                    ));
                 }
 
-                let result = apply_unary(operator, value).map_err(|message|
-                    RuntimeError::new(message, index, source)
-                )?;
+                let result = apply_unary(operator, value)
+                    .map_err(|message| RuntimeError::new(message, index, source))?;
 
                 self.stack.pop();
                 self.stack.push(result);
             }
 
-            Opcode::Binary { operator, left_type, right_type } => {
+            Opcode::Binary {
+                operator,
+                left_type,
+                right_type,
+            } => {
                 if self.stack.len() < 2 {
-                    return Err(
-                        RuntimeError::new("Operand stack underflow during Binary", index, source)
-                    );
+                    return Err(RuntimeError::new(
+                        "Operand stack underflow during Binary",
+                        index,
+                        source,
+                    ));
                 }
 
                 let right = self.stack[self.stack.len() - 1].clone();
                 let left = self.stack[self.stack.len() - 2].clone();
 
                 if left.semantic_type() != left_type || right.semantic_type() != right_type {
-                    return Err(
-                        RuntimeError::new(
-                            "Binary operand types do not match bytecode metadata",
-                            index,
-                            source
-                        )
-                    );
+                    return Err(RuntimeError::new(
+                        "Binary operand types do not match bytecode metadata",
+                        index,
+                        source,
+                    ));
                 }
 
-                let result = apply_binary(operator, left, right).map_err(|message|
-                    RuntimeError::new(message, index, source)
-                )?;
+                let result = apply_binary(operator, left, right)
+                    .map_err(|message| RuntimeError::new(message, index, source))?;
 
                 self.stack.pop();
                 self.stack.pop();
@@ -207,25 +195,20 @@ impl<'a> VirtualMachine<'a> {
             }
 
             Opcode::Print { value_type } => {
-                let value = self.stack
-                    .last()
-                    .cloned()
-                    .ok_or_else(|| {
-                        RuntimeError::new("Operand stack underflow during Print", index, source)
-                    })?;
+                let value = self.stack.last().cloned().ok_or_else(|| {
+                    RuntimeError::new("Operand stack underflow during Print", index, source)
+                })?;
 
                 if value.semantic_type() != value_type {
-                    return Err(
-                        RuntimeError::new(
-                            format!(
-                                "Print type mismatch: expected {:?}, found {:?}",
-                                value_type,
-                                value.semantic_type()
-                            ),
-                            index,
-                            source
-                        )
-                    );
+                    return Err(RuntimeError::new(
+                        format!(
+                            "Print type mismatch: expected {:?}, found {:?}",
+                            value_type,
+                            value.semantic_type()
+                        ),
+                        index,
+                        source,
+                    ));
                 }
 
                 self.stack.pop();
@@ -234,13 +217,11 @@ impl<'a> VirtualMachine<'a> {
 
             Opcode::Jump { target } => {
                 if target.0 > self.program.instructions.len() {
-                    return Err(
-                        RuntimeError::new(
-                            format!("Invalid jump target: {}", target.0),
-                            index,
-                            source
-                        )
-                    );
+                    return Err(RuntimeError::new(
+                        format!("Invalid jump target: {}", target.0),
+                        index,
+                        source,
+                    ));
                 }
 
                 self.instruction_pointer = target.0;
@@ -248,34 +229,27 @@ impl<'a> VirtualMachine<'a> {
             }
 
             Opcode::JumpIfFalse { target } => {
-                let condition = self.stack
-                    .last()
-                    .cloned()
-                    .ok_or_else(|| {
-                        RuntimeError::new(
-                            "Operand stack underflow during JumpIfFalse",
-                            index,
-                            source
-                        )
-                    })?;
+                let condition = self.stack.last().cloned().ok_or_else(|| {
+                    RuntimeError::new("Operand stack underflow during JumpIfFalse", index, source)
+                })?;
 
                 let condition = match condition {
                     RuntimeValue::Boolean(value) => value,
                     _ => {
-                        return Err(
-                            RuntimeError::new("JumpIfFalse requires a Boolean value", index, source)
-                        );
+                        return Err(RuntimeError::new(
+                            "JumpIfFalse requires a Boolean value",
+                            index,
+                            source,
+                        ));
                     }
                 };
 
                 if target.0 > self.program.instructions.len() {
-                    return Err(
-                        RuntimeError::new(
-                            format!("Invalid jump target: {}", target.0),
-                            index,
-                            source
-                        )
-                    );
+                    return Err(RuntimeError::new(
+                        format!("Invalid jump target: {}", target.0),
+                        index,
+                        source,
+                    ));
                 }
 
                 self.stack.pop();
@@ -287,9 +261,11 @@ impl<'a> VirtualMachine<'a> {
             }
 
             _ => {
-                return Err(
-                    RuntimeError::new("Instruction is not supported by the VM yet", index, source)
-                );
+                return Err(RuntimeError::new(
+                    "Instruction is not supported by the VM yet",
+                    index,
+                    source,
+                ));
             }
         }
 
@@ -299,11 +275,10 @@ impl<'a> VirtualMachine<'a> {
 
 fn apply_unary(operator: UnaryOp, value: RuntimeValue) -> Result<RuntimeValue, String> {
     match (operator, value) {
-        (UnaryOp::Negate, RuntimeValue::Integer(value)) =>
-            value
-                .checked_neg()
-                .map(RuntimeValue::Integer)
-                .ok_or_else(|| "Integer overflow during negation".to_string()),
+        (UnaryOp::Negate, RuntimeValue::Integer(value)) => value
+            .checked_neg()
+            .map(RuntimeValue::Integer)
+            .ok_or_else(|| "Integer overflow during negation".to_string()),
 
         (UnaryOp::Negate, RuntimeValue::Float(value)) => Ok(RuntimeValue::Float(-value)),
 
@@ -316,49 +291,44 @@ fn apply_unary(operator: UnaryOp, value: RuntimeValue) -> Result<RuntimeValue, S
 fn apply_binary(
     operator: BinaryOp,
     left: RuntimeValue,
-    right: RuntimeValue
+    right: RuntimeValue,
 ) -> Result<RuntimeValue, String> {
     use BinaryOp::*;
 
     match (operator, left, right) {
         // Integer arithmetic
-        (Add, RuntimeValue::Integer(a), RuntimeValue::Integer(b)) =>
-            a
-                .checked_add(b)
-                .map(RuntimeValue::Integer)
-                .ok_or_else(|| "Integer overflow during addition".to_string()),
+        (Add, RuntimeValue::Integer(a), RuntimeValue::Integer(b)) => a
+            .checked_add(b)
+            .map(RuntimeValue::Integer)
+            .ok_or_else(|| "Integer overflow during addition".to_string()),
 
-        (Subtract, RuntimeValue::Integer(a), RuntimeValue::Integer(b)) =>
-            a
-                .checked_sub(b)
-                .map(RuntimeValue::Integer)
-                .ok_or_else(|| "Integer overflow during subtraction".to_string()),
+        (Subtract, RuntimeValue::Integer(a), RuntimeValue::Integer(b)) => a
+            .checked_sub(b)
+            .map(RuntimeValue::Integer)
+            .ok_or_else(|| "Integer overflow during subtraction".to_string()),
 
-        (Multiply, RuntimeValue::Integer(a), RuntimeValue::Integer(b)) =>
-            a
-                .checked_mul(b)
-                .map(RuntimeValue::Integer)
-                .ok_or_else(|| "Integer overflow during multiplication".to_string()),
+        (Multiply, RuntimeValue::Integer(a), RuntimeValue::Integer(b)) => a
+            .checked_mul(b)
+            .map(RuntimeValue::Integer)
+            .ok_or_else(|| "Integer overflow during multiplication".to_string()),
 
         (Divide, RuntimeValue::Integer(_), RuntimeValue::Integer(0)) => {
             Err("Division by zero".to_string())
         }
 
-        (Divide, RuntimeValue::Integer(a), RuntimeValue::Integer(b)) =>
-            a
-                .checked_div(b)
-                .map(RuntimeValue::Integer)
-                .ok_or_else(|| "Integer overflow during division".to_string()),
+        (Divide, RuntimeValue::Integer(a), RuntimeValue::Integer(b)) => a
+            .checked_div(b)
+            .map(RuntimeValue::Integer)
+            .ok_or_else(|| "Integer overflow during division".to_string()),
 
         (Modulo, RuntimeValue::Integer(_), RuntimeValue::Integer(0)) => {
             Err("Modulo by zero".to_string())
         }
 
-        (Modulo, RuntimeValue::Integer(a), RuntimeValue::Integer(b)) =>
-            a
-                .checked_rem(b)
-                .map(RuntimeValue::Integer)
-                .ok_or_else(|| "Integer overflow during modulo".to_string()),
+        (Modulo, RuntimeValue::Integer(a), RuntimeValue::Integer(b)) => a
+            .checked_rem(b)
+            .map(RuntimeValue::Integer)
+            .ok_or_else(|| "Integer overflow during modulo".to_string()),
 
         // Floating-point arithmetic
         (Add, RuntimeValue::Float(a), RuntimeValue::Float(b)) => Ok(RuntimeValue::Float(a + b)),
@@ -436,9 +406,9 @@ mod tests {
     use super::*;
 
     use crate::bytecode::instruction::BytecodeInstruction;
-    use crate::bytecode::program::{ Slot, SlotId, SlotKind };
+    use crate::bytecode::program::{Slot, SlotId, SlotKind};
     use crate::lexer::token::Literal;
-    use crate::parser::ast::{ NodeId, Position, Span };
+    use crate::parser::ast::{NodeId, Position, Span};
     use crate::semantic::symbol_table::SymbolId;
     use crate::semantic::types::SemanticType;
 
@@ -446,7 +416,10 @@ mod tests {
         BytecodeSource {
             ir_instruction_index: 0,
             node_id: NodeId(0),
-            span: Span::new(Position { line: 1, column: 1 }, Position { line: 1, column: 2 }),
+            span: Span::new(
+                Position { line: 1, column: 1 },
+                Position { line: 1, column: 2 },
+            ),
         }
     }
 
@@ -473,7 +446,9 @@ mod tests {
     fn test_push_constant() {
         let mut program = BytecodeProgram::default();
 
-        program.instructions.push(instruction(Opcode::PushConstant(Literal::Integer(42))));
+        program
+            .instructions
+            .push(instruction(Opcode::PushConstant(Literal::Integer(42))));
 
         let mut vm = VirtualMachine::new(&program);
 
@@ -489,7 +464,7 @@ mod tests {
         program.instructions = vec![
             instruction(Opcode::PushConstant(Literal::Integer(42))),
             instruction(Opcode::StoreSlot(SlotId(0))),
-            instruction(Opcode::LoadSlot(SlotId(0)))
+            instruction(Opcode::LoadSlot(SlotId(0))),
         ];
 
         let mut vm = VirtualMachine::new(&program);
@@ -503,7 +478,9 @@ mod tests {
     fn test_load_uninitialized_slot() {
         let mut program = program_with_integer_slot();
 
-        program.instructions.push(instruction(Opcode::LoadSlot(SlotId(0))));
+        program
+            .instructions
+            .push(instruction(Opcode::LoadSlot(SlotId(0))));
 
         let mut vm = VirtualMachine::new(&program);
 
@@ -517,7 +494,9 @@ mod tests {
     fn test_store_slot_with_empty_stack() {
         let mut program = program_with_integer_slot();
 
-        program.instructions.push(instruction(Opcode::StoreSlot(SlotId(0))));
+        program
+            .instructions
+            .push(instruction(Opcode::StoreSlot(SlotId(0))));
 
         let mut vm = VirtualMachine::new(&program);
 
@@ -530,7 +509,9 @@ mod tests {
     fn test_invalid_slot_id() {
         let mut program = BytecodeProgram::default();
 
-        program.instructions.push(instruction(Opcode::LoadSlot(SlotId(99))));
+        program
+            .instructions
+            .push(instruction(Opcode::LoadSlot(SlotId(99))));
 
         let mut vm = VirtualMachine::new(&program);
 
@@ -544,8 +525,10 @@ mod tests {
         let mut program = program_with_integer_slot();
 
         program.instructions = vec![
-            instruction(Opcode::PushConstant(Literal::String("wrong type".to_string()))),
-            instruction(Opcode::StoreSlot(SlotId(0)))
+            instruction(Opcode::PushConstant(Literal::String(
+                "wrong type".to_string(),
+            ))),
+            instruction(Opcode::StoreSlot(SlotId(0))),
         ];
 
         let mut vm = VirtualMachine::new(&program);
@@ -561,7 +544,7 @@ mod tests {
         let result = apply_binary(
             BinaryOp::Add,
             RuntimeValue::Integer(10),
-            RuntimeValue::Integer(5)
+            RuntimeValue::Integer(5),
         );
 
         assert_eq!(result, Ok(RuntimeValue::Integer(15)));
@@ -572,7 +555,7 @@ mod tests {
         let result = apply_binary(
             BinaryOp::Divide,
             RuntimeValue::Integer(20),
-            RuntimeValue::Integer(4)
+            RuntimeValue::Integer(4),
         );
 
         assert_eq!(result, Ok(RuntimeValue::Integer(5)));
@@ -583,7 +566,7 @@ mod tests {
         let result = apply_binary(
             BinaryOp::Divide,
             RuntimeValue::Integer(10),
-            RuntimeValue::Integer(0)
+            RuntimeValue::Integer(0),
         );
 
         assert!(result.unwrap_err().contains("Division by zero"));
@@ -594,7 +577,7 @@ mod tests {
         let result = apply_binary(
             BinaryOp::Add,
             RuntimeValue::Integer(i64::MAX),
-            RuntimeValue::Integer(1)
+            RuntimeValue::Integer(1),
         );
 
         assert!(result.unwrap_err().contains("overflow"));
@@ -619,7 +602,7 @@ mod tests {
         let result = apply_binary(
             BinaryOp::Greater,
             RuntimeValue::Integer(10),
-            RuntimeValue::Integer(5)
+            RuntimeValue::Integer(5),
         );
 
         assert_eq!(result, Ok(RuntimeValue::Boolean(true)));
@@ -630,7 +613,7 @@ mod tests {
         let result = apply_binary(
             BinaryOp::Add,
             RuntimeValue::String("Hello".to_string()),
-            RuntimeValue::String(" NEXUS".to_string())
+            RuntimeValue::String(" NEXUS".to_string()),
         );
 
         assert_eq!(result, Ok(RuntimeValue::String("Hello NEXUS".to_string())));
@@ -681,7 +664,7 @@ mod tests {
         let result = apply_binary(
             BinaryOp::And,
             RuntimeValue::Boolean(true),
-            RuntimeValue::Boolean(false)
+            RuntimeValue::Boolean(false),
         );
 
         assert_eq!(result, Ok(RuntimeValue::Boolean(false)));
@@ -695,7 +678,7 @@ mod tests {
             instruction(Opcode::PushConstant(Literal::Integer(42))),
             instruction(Opcode::Print {
                 value_type: SemanticType::Int,
-            })
+            }),
         ];
 
         let mut vm = VirtualMachine::new(&program);
@@ -710,10 +693,12 @@ mod tests {
         let mut program = BytecodeProgram::default();
 
         program.instructions = vec![
-            instruction(Opcode::PushConstant(Literal::String("Hello NEXUS".to_string()))),
+            instruction(Opcode::PushConstant(Literal::String(
+                "Hello NEXUS".to_string(),
+            ))),
             instruction(Opcode::Print {
                 value_type: SemanticType::String,
-            })
+            }),
         ];
 
         let mut vm = VirtualMachine::new(&program);
@@ -730,7 +715,7 @@ mod tests {
             instruction(Opcode::PushConstant(Literal::Boolean(true))),
             instruction(Opcode::Print {
                 value_type: SemanticType::Bool,
-            })
+            }),
         ];
 
         let mut vm = VirtualMachine::new(&program);
@@ -743,11 +728,9 @@ mod tests {
     fn test_print_with_empty_stack() {
         let mut program = BytecodeProgram::default();
 
-        program.instructions.push(
-            instruction(Opcode::Print {
-                value_type: SemanticType::Int,
-            })
-        );
+        program.instructions.push(instruction(Opcode::Print {
+            value_type: SemanticType::Int,
+        }));
 
         let mut vm = VirtualMachine::new(&program);
 
@@ -764,7 +747,7 @@ mod tests {
             instruction(Opcode::PushConstant(Literal::Boolean(true))),
             instruction(Opcode::Print {
                 value_type: SemanticType::Int,
-            })
+            }),
         ];
 
         let mut vm = VirtualMachine::new(&program);
@@ -784,7 +767,7 @@ mod tests {
                 target: InstructionIndex(2),
             }),
             instruction(Opcode::PushConstant(Literal::Integer(10))),
-            instruction(Opcode::PushConstant(Literal::Integer(20)))
+            instruction(Opcode::PushConstant(Literal::Integer(20))),
         ];
 
         let mut vm = VirtualMachine::new(&program);
@@ -805,7 +788,7 @@ mod tests {
                 target: InstructionIndex(3),
             }),
             instruction(Opcode::PushConstant(Literal::Integer(10))),
-            instruction(Opcode::PushConstant(Literal::Integer(20)))
+            instruction(Opcode::PushConstant(Literal::Integer(20))),
         ];
 
         let mut vm = VirtualMachine::new(&program);
@@ -826,7 +809,7 @@ mod tests {
                 target: InstructionIndex(3),
             }),
             instruction(Opcode::PushConstant(Literal::Integer(10))),
-            instruction(Opcode::PushConstant(Literal::Integer(20)))
+            instruction(Opcode::PushConstant(Literal::Integer(20))),
         ];
 
         let mut vm = VirtualMachine::new(&program);
@@ -834,7 +817,10 @@ mod tests {
         assert!(vm.run().is_ok());
 
         // The true condition continued to the next instruction.
-        assert_eq!(vm.stack, vec![RuntimeValue::Integer(10), RuntimeValue::Integer(20)]);
+        assert_eq!(
+            vm.stack,
+            vec![RuntimeValue::Integer(10), RuntimeValue::Integer(20)]
+        );
     }
 
     #[test]
@@ -845,7 +831,7 @@ mod tests {
             instruction(Opcode::Jump {
                 target: InstructionIndex(2),
             }),
-            instruction(Opcode::PushConstant(Literal::Integer(10)))
+            instruction(Opcode::PushConstant(Literal::Integer(10))),
         ];
 
         let mut vm = VirtualMachine::new(&program);
@@ -863,7 +849,7 @@ mod tests {
             instruction(Opcode::PushConstant(Literal::Integer(10))),
             instruction(Opcode::JumpIfFalse {
                 target: InstructionIndex(2),
-            })
+            }),
         ];
 
         let mut vm = VirtualMachine::new(&program);
@@ -877,11 +863,9 @@ mod tests {
     fn test_jump_if_false_stack_underflow() {
         let mut program = BytecodeProgram::default();
 
-        program.instructions.push(
-            instruction(Opcode::JumpIfFalse {
-                target: InstructionIndex(0),
-            })
-        );
+        program.instructions.push(instruction(Opcode::JumpIfFalse {
+            target: InstructionIndex(0),
+        }));
 
         let mut vm = VirtualMachine::new(&program);
 

@@ -1,8 +1,8 @@
 use crate::lexer::token::Literal;
-use crate::parser::ast::{ BinaryOp, UnaryOp };
+use crate::parser::ast::{BinaryOp, UnaryOp};
 
 use super::super::instruction::InstructionKind;
-use super::super::operand::{ Operand, Place };
+use super::super::operand::{Operand, Place};
 use super::super::program::IrProgram;
 
 /// Folds unary and binary instructions whose operands are constants.
@@ -13,8 +13,11 @@ pub fn fold_constants(program: &mut IrProgram) -> usize {
 
     for instruction in &mut program.instructions {
         let folded = match &instruction.kind {
-            InstructionKind::Unary { destination, operator, operand: Operand::Constant(value) } =>
-                fold_unary(*operator, value).map(|result| (*destination, result)),
+            InstructionKind::Unary {
+                destination,
+                operator,
+                operand: Operand::Constant(value),
+            } => fold_unary(*operator, value).map(|result| (*destination, result)),
 
             InstructionKind::Binary {
                 destination,
@@ -90,16 +93,18 @@ fn fold_binary(left: &Literal, operator: BinaryOp, right: &Literal) -> Option<Li
         (Multiply, Literal::Float(a), Literal::Float(b)) => finite_float(*a * *b),
 
         (Divide, Literal::Float(a), Literal::Float(b)) => {
-            if *b == 0.0 { None } else { finite_float(*a / *b) }
+            if *b == 0.0 {
+                None
+            } else {
+                finite_float(*a / *b)
+            }
         }
 
         // String concatenation. When either operand is a string, convert both
         // literal values to their normal textual representation.
-        (Add, Literal::String(_), _) | (Add, _, Literal::String(_)) => {
-            Some(
-                Literal::String(format!("{}{}", literal_to_string(left), literal_to_string(right)))
-            )
-        }
+        (Add, Literal::String(_), _) | (Add, _, Literal::String(_)) => Some(Literal::String(
+            format!("{}{}", literal_to_string(left), literal_to_string(right)),
+        )),
 
         // Equality
         (Equal, Literal::Integer(a), Literal::Integer(b)) => Some(Literal::Boolean(a == b)),
@@ -162,5 +167,9 @@ fn literal_to_string(value: &Literal) -> String {
 
 /// Rejects infinity and NaN results.
 fn finite_float(value: f64) -> Option<Literal> {
-    if value.is_finite() { Some(Literal::Float(value)) } else { None }
+    if value.is_finite() {
+        Some(Literal::Float(value))
+    } else {
+        None
+    }
 }

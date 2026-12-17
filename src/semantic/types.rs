@@ -1,5 +1,5 @@
 use crate::lexer::token::Literal;
-use crate::parser::ast::{ BinaryOp, Type as DeclaredType, UnaryOp };
+use crate::parser::ast::{BinaryOp, Type as DeclaredType, UnaryOp};
 
 // ============================================================
 // SEMANTIC TYPES
@@ -49,11 +49,10 @@ impl SemanticType {
 
             (UnaryOp::Not, Self::Bool) => Ok(Self::Bool),
 
-            _ =>
-                Err(TypeError::InvalidUnary {
-                    operator,
-                    operand: self,
-                }),
+            _ => Err(TypeError::InvalidUnary {
+                operator,
+                operand: self,
+            }),
         }
     }
 
@@ -172,11 +171,23 @@ impl std::fmt::Display for TypeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidUnary { operator, operand } => {
-                write!(f, "Operator {:?} cannot be applied to {:?}", operator, operand)
+                write!(
+                    f,
+                    "Operator {:?} cannot be applied to {:?}",
+                    operator, operand
+                )
             }
 
-            Self::InvalidBinary { operator, left, right } => {
-                write!(f, "Operator {:?} cannot be applied to {:?} and {:?}", operator, left, right)
+            Self::InvalidBinary {
+                operator,
+                left,
+                right,
+            } => {
+                write!(
+                    f,
+                    "Operator {:?} cannot be applied to {:?} and {:?}",
+                    operator, left, right
+                )
             }
         }
     }
@@ -188,11 +199,20 @@ mod tests {
 
     #[test]
     fn test_literal_types() {
-        assert_eq!(SemanticType::from_literal(&Literal::Integer(10)), SemanticType::Int);
+        assert_eq!(
+            SemanticType::from_literal(&Literal::Integer(10)),
+            SemanticType::Int
+        );
 
-        assert_eq!(SemanticType::from_literal(&Literal::Float(2.5)), SemanticType::Float);
+        assert_eq!(
+            SemanticType::from_literal(&Literal::Float(2.5)),
+            SemanticType::Float
+        );
 
-        assert_eq!(SemanticType::from_literal(&Literal::Boolean(true)), SemanticType::Bool);
+        assert_eq!(
+            SemanticType::from_literal(&Literal::Boolean(true)),
+            SemanticType::Bool
+        );
 
         assert_eq!(
             SemanticType::from_literal(&Literal::String("hello".into())),
@@ -212,7 +232,11 @@ mod tests {
             Ok(SemanticType::Float)
         );
 
-        assert!(SemanticType::Int.binary_result(BinaryOp::Add, SemanticType::Float).is_err());
+        assert!(
+            SemanticType::Int
+                .binary_result(BinaryOp::Add, SemanticType::Float)
+                .is_err()
+        );
     }
 
     #[test]
@@ -243,7 +267,9 @@ mod tests {
         );
 
         assert!(
-            SemanticType::String.binary_result(BinaryOp::Subtract, SemanticType::String).is_err()
+            SemanticType::String
+                .binary_result(BinaryOp::Subtract, SemanticType::String)
+                .is_err()
         );
     }
 
@@ -259,7 +285,11 @@ mod tests {
             Ok(SemanticType::Bool)
         );
 
-        assert!(SemanticType::String.binary_result(BinaryOp::Less, SemanticType::String).is_err());
+        assert!(
+            SemanticType::String
+                .binary_result(BinaryOp::Less, SemanticType::String)
+                .is_err()
+        );
     }
 
     #[test]
@@ -269,14 +299,24 @@ mod tests {
             Ok(SemanticType::Bool)
         );
 
-        assert!(SemanticType::Int.binary_result(BinaryOp::And, SemanticType::Int).is_err());
+        assert!(
+            SemanticType::Int
+                .binary_result(BinaryOp::And, SemanticType::Int)
+                .is_err()
+        );
     }
 
     #[test]
     fn test_unary_operations() {
-        assert_eq!(SemanticType::Int.unary_result(UnaryOp::Negate), Ok(SemanticType::Int));
+        assert_eq!(
+            SemanticType::Int.unary_result(UnaryOp::Negate),
+            Ok(SemanticType::Int)
+        );
 
-        assert_eq!(SemanticType::Bool.unary_result(UnaryOp::Not), Ok(SemanticType::Bool));
+        assert_eq!(
+            SemanticType::Bool.unary_result(UnaryOp::Not),
+            Ok(SemanticType::Bool)
+        );
 
         assert!(SemanticType::String.unary_result(UnaryOp::Negate).is_err());
     }
@@ -288,6 +328,10 @@ mod tests {
             Ok(SemanticType::Int)
         );
 
-        assert!(SemanticType::Float.binary_result(BinaryOp::Modulo, SemanticType::Float).is_err());
+        assert!(
+            SemanticType::Float
+                .binary_result(BinaryOp::Modulo, SemanticType::Float)
+                .is_err()
+        );
     }
 }
