@@ -325,3 +325,105 @@ fn compiler_reports_are_created_beside_source_file() {
 
     std::fs::remove_dir_all(&test_dir).expect("Failed to remove test directory");
 }
+
+#[test]
+fn mixed_type_string_concatenation_executes_correctly() {
+    let source = r#"
+        let x: int = 10;
+        let price: float = 2.5;
+        let active: bool = true;
+
+        print("hello " + x);
+        print("price: " + price);
+        print(active + " is ready");
+        print(price + " USD");
+        print("Total: " + (x + 5));
+    "#;
+
+    let output = run_nexus_program(source);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let expected = "hello 10\nprice: 2.5\ntrue is ready\n2.5 USD\nTotal: 15";
+
+    assert!(
+        output.status.success(),
+        "NEXUS should execute mixed-type string concatenation.\nstdout:\n{}\nstderr:\n{}",
+        stdout,
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        stdout.contains(expected),
+        "Expected output:\n{}\nActual output:\n{}",
+        expected,
+        stdout
+    );
+}
+
+#[test]
+fn report_creation_failure_returns_clear_error_without_panicking() {
+    let test_id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
+    let test_dir = std::env::temp_dir().join(format!(
+        "nexus_report_failure_test_{}_{}",
+        std::process::id(),
+        test_id
+    ));
+
+    std::fs::create_dir_all(&test_dir).expect("Failed to create temporary directory");
+    std::fs::write(test_dir.join("test.nxs"), "print(42);").expect("Failed to write source file");
+
+    // A directory with the report's filename makes File::create fail predictably.
+    std::fs::create_dir(test_dir.join("test_lexer.txt"))
+        .expect("Failed to create conflicting report path");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_nexus"))
+        .arg("test.nxs")
+        .current_dir(&test_dir)
+        .output()
+        .expect("Failed to execute NEXUS compiler");
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(
+        !output.status.success(),
+        "NEXUS should return failure when a report cannot be created"
+    );
+    assert!(
+        stderr.contains("Error creating lexer report"),
+        "Expected a clear report creation error. stderr:\n{}",
+        stderr
+    );
+    assert!(
+        !stderr.contains("panicked"),
+        "Report creation failure should not panic. stderr:\n{}",
+        stderr
+    );
+
+    std::fs::remove_dir_all(&test_dir).expect("Failed to remove temporary directory");
+}
+
+#[test]
+fn help_flag_displays_usage_and_returns_success() {
+    let output = Command::new(env!("CARGO_BIN_EXE_nexus"))
+        .arg("--help")
+        .output()
+        .expect("Failed to execute NEXUS");
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(output.status.success());
+    assert!(stdout.contains("USAGE:"));
+    assert!(stdout.contains("--help"));
+    assert!(stdout.contains("--version"));
+}
+
+#[test]
+fn version_flag_displays_version_and_returns_success() {
+    let output = Command::new(env!("CARGO_BIN_EXE_nexus"))
+        .arg("--version")
+        .output()
+        .expect("Failed to execute NEXUS");
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(output.status.success());
+    assert!(stdout.contains(env!("CARGO_PKG_VERSION")));
+}
