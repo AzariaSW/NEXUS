@@ -1,0 +1,32 @@
+// Convert Celsius values to Fahrenheit
+let morning_c: float = 18.5;
+let noon_c: float = 27.0;
+let evening_c: float = 21.5;
+let factor: float = 1.8;
+let offset: float = 32.0;
+
+let morning_f: float = morning_c * factor + offset;
+let noon_f: float = noon_c * factor + offset;
+let evening_f: float = evening_c * factor + offset;
+
+print("WEATHER REPORT");
+print("Morning Celsius: " + morning_c);
+print("Morning Fahrenheit: " + morning_f);
+print("Noon Celsius: " + noon_c);
+print("Noon Fahrenheit: " + noon_f);
+print("Evening Celsius: " + evening_c);
+print("Evening Fahrenheit: " + evening_f);
+
+if (noon_c >= 30.0) {
+    print("Noon condition: HOT");
+} else {
+    if (noon_c >= 20.0) {
+        print("Noon condition: WARM");
+    } else {
+        print("Noon condition: COOL");
+    }
+}
+
+let freezing_point: float = 0.0;
+let below_freezing: bool = morning_c < freezing_point;
+print("Morning below freezing: " + below_freezing);

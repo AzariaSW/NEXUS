@@ -1,0 +1,32 @@
+// Summarize three measured distances
+let first: float = 12.5;
+let second: float = 15.0;
+let third: float = 14.5;
+let total: float = first + second + third;
+let average: float = total / 3.0;
+let minimum: float = first;
+let maximum: float = first;
+
+if (second < minimum) {
+    minimum = second;
+}
+if (third < minimum) {
+    minimum = third;
+}
+if (second > maximum) {
+    maximum = second;
+}
+if (third > maximum) {
+    maximum = third;
+}
+
+print("MEASUREMENT SUMMARY");
+print("Total: " + total);
+print("Average: " + average);
+print("Minimum: " + minimum);
+print("Maximum: " + maximum);
+if (average >= 14.0) {
+    print("Average category: HIGH");
+} else {
+    print("Average category: NORMAL");
+}

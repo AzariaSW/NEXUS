@@ -45,7 +45,10 @@ NEXUS currently supports four primitive data types:
 ### Statements
 
 - Typed variable declarations.
-- Variable assignments.
+- Variable assignments, including compound assignments (`+=`, `-=`, `*=`, `/=`, `%=`).
+- Prefix and postfix integer increment/decrement as statements and expressions (`++x`, `x++`, `--x`, `x--`). Postfix returns the previous value; prefix returns the updated value.
+
+Example: `print(value++);` prints the value before incrementing, while `print(++value);` increments first and prints the updated value.
 - Print statements.
 - Conditional statements (`if` and optional `else`).
 - `while` loops.
@@ -56,6 +59,7 @@ NEXUS currently supports four primitive data types:
 - Integer, floating-point, Boolean, and string literals.
 - Variable references.
 - Parenthesized expressions.
+- Prefix and postfix increment/decrement expressions (`++x`, `x++`, `--x`, `x--`); postfix returns the previous value and prefix returns the updated value.
 - Unary negation (`-`) and logical NOT (`!`).
 - Arithmetic operators: `+`, `-`, `*`, `/`, `%`.
 - Comparison operators: `<`, `>`, `<=`, `>=`.
@@ -107,7 +111,7 @@ When neither operand is a string, arithmetic addition requires compatible numeri
 - Boolean condition validation for `if` and `while`.
 - Semantic error reporting with source locations.
 
-**Lexer/parser distinction:** The lexer recognizes some additional tokens, including compound assignment and increment/decrement operators. Their recognition by the lexer does not mean they are supported as language constructs by the parser.
+**Operator constraints:** Increment and decrement currently update `int` variables only. Compound assignments follow the same type rules as their expanded assignment expressions.
 
 ## Compiler Architecture
 
@@ -191,6 +195,8 @@ let message: string = "Hello NEXUS";
 // Arithmetic expressions
 let nextAge: int = age + 1;
 age = nextAge;
+age += 1;
+age++;
 
 // String concatenation
 print(message + "!");
@@ -305,8 +311,6 @@ NEXUS is intentionally limited in scope. The following features are not currentl
 - User-defined data types.
 - User input facilities.
 - A standard library.
-- Compound assignment operators as parsed language constructs.
-- Increment and decrement operators as parsed language constructs.
 - Persistent bytecode serialization and loading.
 - A debugger or language-server integration.
 

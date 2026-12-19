@@ -1,0 +1,15 @@
+// Generate the first ten Fibonacci values
+let first: int = 0;
+let second: int = 1;
+let next_value: int = 0;
+let position: int = 0;
+
+print("FIBONACCI SEQUENCE");
+while (position < 10) {
+    print(first);
+    next_value = first + second;
+    first = second;
+    second = next_value;
+    position++;
+}
+print("Generated values: " + position);

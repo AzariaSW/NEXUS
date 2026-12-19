@@ -1,0 +1,32 @@
+// A small bank account ledger
+let account_holder: string = "Hana";
+let balance: int = 2500;
+let deposit_one: int = 750;
+let deposit_two: int = 400;
+let withdrawal: int = 900;
+
+print("ACCOUNT: " + account_holder);
+print("Opening balance: " + balance);
+balance += deposit_one;
+print("After first deposit: " + balance);
+balance += deposit_two;
+print("After second deposit: " + balance);
+balance -= withdrawal;
+print("After withdrawal: " + balance);
+
+if (balance >= 2000) {
+    print("Account level: STANDARD");
+} else {
+    print("Account level: LOW BALANCE");
+}
+
+let service_fee: int = 25;
+balance -= service_fee;
+print("Service fee: " + service_fee);
+print("Closing balance: " + balance);
+
+if (balance > 0) {
+    print("Account is active");
+} else {
+    print("Account requires attention");
+}

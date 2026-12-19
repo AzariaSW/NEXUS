@@ -1017,6 +1017,26 @@ fn test_decrement() {
 }
 
 #[test]
+fn test_prefix_increment() {
+    assert_assignment_desugars_to("let x: int = 10; ++x;", BinaryOp::Add, Literal::Integer(1));
+}
+
+#[test]
+fn test_prefix_decrement() {
+    assert_assignment_desugars_to(
+        "let x: int = 10; --x;",
+        BinaryOp::Subtract,
+        Literal::Integer(1),
+    );
+}
+
+#[test]
+fn test_prefix_increment_requires_identifier() {
+    let (_, errors) = assert_has_errors("++10;");
+    assert!(!errors.is_empty());
+}
+
+#[test]
 fn test_expression_statement_not_supported() {
     let (_, errors) = assert_has_errors("10 + 20;");
 

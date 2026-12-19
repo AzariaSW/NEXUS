@@ -1,0 +1,26 @@
+// Simulate a simple access policy
+let has_account: bool = true;
+let password_valid: bool = true;
+let account_locked: bool = false;
+let is_admin: bool = false;
+let access_granted: bool = has_account && password_valid && !account_locked;
+let can_manage: bool = access_granted && is_admin;
+let can_view: bool = access_granted || is_admin;
+
+print("Access control evaluation");
+print("Account exists: " + has_account);
+print("Password valid: " + password_valid);
+print("Account locked: " + account_locked);
+print("Access granted: " + access_granted);
+print("Can manage: " + can_manage);
+print("Can view: " + can_view);
+
+if (can_manage) {
+    print("Role: ADMINISTRATOR");
+} else {
+    if (can_view) {
+        print("Role: STANDARD USER");
+    } else {
+        print("Role: NO ACCESS");
+    }
+}

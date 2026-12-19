@@ -1,0 +1,21 @@
+// Explore expression precedence
+let a: int = 12;
+let b: int = 4;
+let c: int = 3;
+let result_one: int = a + b * c;
+let result_two: int = (a + b) * c;
+let result_three: int = a - b - c;
+let result_four: int = a / b + c * 2;
+let result_five: int = -(a - b);
+
+print("a + b * c = " + result_one);
+print("(a + b) * c = " + result_two);
+print("a - b - c = " + result_three);
+print("a / b + c * 2 = " + result_four);
+print("-(a - b) = " + result_five);
+
+if (result_one < result_two) {
+    print("Grouped multiplication is larger");
+} else {
+    print("First result is not smaller");
+}

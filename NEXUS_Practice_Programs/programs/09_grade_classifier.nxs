@@ -1,0 +1,32 @@
+// Classify a student's score
+let score: int = 76;
+let attendance: bool = true;
+let project_submitted: bool = true;
+let eligible: bool = attendance && project_submitted;
+
+print("Score: " + score);
+if (!eligible) {
+    print("Result: INCOMPLETE");
+} else {
+    if (score >= 90) {
+        print("Result: A");
+    } else {
+        if (score >= 80) {
+            print("Result: B");
+        } else {
+            if (score >= 70) {
+                print("Result: C");
+            } else {
+                if (score >= 50) {
+                    print("Result: D");
+                } else {
+                    print("Result: F");
+                }
+            }
+        }
+    }
+}
+
+if (score != 0 && eligible) {
+    print("Record saved");
+}

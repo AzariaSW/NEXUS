@@ -1,0 +1,24 @@
+// Track a short arcade game session
+let player: string = "Player One";
+let score: int = 0;
+let lives: int = 3;
+let level: int = 1;
+
+print("PLAYER: " + player);
+score += 100;
+print("Collected first bonus: " + score);
+score += 250;
+print("Collected second bonus: " + score);
+lives--;
+print("Lives remaining: " + lives);
+level++;
+print("Current level: " + level);
+score += level * 50;
+print("Level completion bonus: " + score);
+
+if (lives > 0 && score >= 400) {
+    print("Status: QUALIFIED FOR NEXT ROUND");
+} else {
+    print("Status: GAME OVER");
+}
+print("Final score: " + score);

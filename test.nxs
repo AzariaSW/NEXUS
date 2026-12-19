@@ -2,7 +2,8 @@ let x: int = 10;
 let price: float = 2.5;
 let active: bool = true;
 
-print("hello " + x);
+x+=10;
+print(x);
 print("price: " + price);
 print(active + " is ready");
 print((x + 5) + "Total: ");

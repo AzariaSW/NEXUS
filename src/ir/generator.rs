@@ -1,4 +1,4 @@
-use crate::parser::ast::{Expr, ExprKind, NodeId, Program, Stmt, StmtKind};
+use crate::parser::ast::{BinaryOp, Expr, ExprKind, IncrementOp, NodeId, Program, Stmt, StmtKind};
 
 use crate::semantic::analyzer::SemanticResult;
 
@@ -298,6 +298,66 @@ impl<'a> IrGenerator<'a> {
 
             ExprKind::Grouping(inner) => self.generate_expression(inner),
 
+            ExprKind::Increment {
+                operator,
+                is_prefix,
+                ..
+            } => {
+                let symbol_id = self
+                    .semantic
+                    .resolved_symbols
+                    .get(&expression.id)
+                    .copied()
+                    .ok_or_else(|| {
+                        IrError::new(
+                            "Missing resolved symbol for increment/decrement expression",
+                            expression.id,
+                            expression.span,
+                        )
+                    })?;
+
+                // Preserve the old value for postfix expressions.
+                let previous = self.create_temporary(expression)?;
+                self.emit(
+                    expression.id,
+                    expression.span,
+                    InstructionKind::Move {
+                        destination: Place::Temporary(previous),
+                        source: Operand::Variable(symbol_id),
+                    },
+                );
+
+                let updated = self.create_temporary(expression)?;
+                let binary_operator = match operator {
+                    IncrementOp::Increment => BinaryOp::Add,
+                    IncrementOp::Decrement => BinaryOp::Subtract,
+                };
+                self.emit(
+                    expression.id,
+                    expression.span,
+                    InstructionKind::Binary {
+                        destination: updated,
+                        left: Operand::Temporary(previous),
+                        operator: binary_operator,
+                        right: Operand::Constant(crate::lexer::token::Literal::Integer(1)),
+                    },
+                );
+                self.emit(
+                    expression.id,
+                    expression.span,
+                    InstructionKind::Move {
+                        destination: Place::Variable(symbol_id),
+                        source: Operand::Temporary(updated),
+                    },
+                );
+
+                if *is_prefix {
+                    Ok(Operand::Temporary(updated))
+                } else {
+                    Ok(Operand::Temporary(previous))
+                }
+            }
+
             ExprKind::Unary { operator, operand } => {
                 let operand = self.generate_expression(operand)?;
                 let destination = self.create_temporary(expression)?;
@@ -553,9 +613,11 @@ mod tests {
         let mut semantic = semantic_result(HashMap::new());
         semantic.declared_symbols.insert(NodeId(10), SymbolId(5));
 
-        let result = IrGenerator::new(&semantic).generate_program(&Program {
-            statements: vec![statement],
-        });
+        let result = IrGenerator::new(&semantic).generate_program(
+            &(Program {
+                statements: vec![statement],
+            }),
+        );
 
         assert!(result.errors.is_empty());
         assert_eq!(result.program.instructions.len(), 1);
@@ -583,9 +645,11 @@ mod tests {
         let mut semantic = semantic_result(HashMap::new());
         semantic.resolved_symbols.insert(NodeId(10), SymbolId(5));
 
-        let result = IrGenerator::new(&semantic).generate_program(&Program {
-            statements: vec![statement],
-        });
+        let result = IrGenerator::new(&semantic).generate_program(
+            &(Program {
+                statements: vec![statement],
+            }),
+        );
 
         assert!(result.errors.is_empty());
         assert_eq!(result.program.instructions.len(), 1);
@@ -611,9 +675,11 @@ mod tests {
 
         let semantic = semantic_result(HashMap::new());
 
-        let result = IrGenerator::new(&semantic).generate_program(&Program {
-            statements: vec![statement],
-        });
+        let result = IrGenerator::new(&semantic).generate_program(
+            &(Program {
+                statements: vec![statement],
+            }),
+        );
 
         assert!(result.errors.is_empty());
         assert_eq!(result.program.instructions.len(), 1);
@@ -648,9 +714,11 @@ mod tests {
 
         let semantic = semantic_result(HashMap::new());
 
-        let result = IrGenerator::new(&semantic).generate_program(&Program {
-            statements: vec![invalid_declaration, valid_print],
-        });
+        let result = IrGenerator::new(&semantic).generate_program(
+            &(Program {
+                statements: vec![invalid_declaration, valid_print],
+            }),
+        );
 
         assert_eq!(result.errors.len(), 1);
 
@@ -691,9 +759,11 @@ mod tests {
 
         let semantic = semantic_result(HashMap::new());
 
-        let result = IrGenerator::new(&semantic).generate_program(&Program {
-            statements: vec![statement],
-        });
+        let result = IrGenerator::new(&semantic).generate_program(
+            &(Program {
+                statements: vec![statement],
+            }),
+        );
 
         assert!(result.errors.is_empty());
 
@@ -742,9 +812,11 @@ mod tests {
 
         let semantic = semantic_result(HashMap::new());
 
-        let result = IrGenerator::new(&semantic).generate_program(&Program {
-            statements: vec![statement],
-        });
+        let result = IrGenerator::new(&semantic).generate_program(
+            &(Program {
+                statements: vec![statement],
+            }),
+        );
 
         assert!(result.errors.is_empty());
 
@@ -796,9 +868,11 @@ mod tests {
 
         let semantic = semantic_result(HashMap::new());
 
-        let result = IrGenerator::new(&semantic).generate_program(&Program {
-            statements: vec![statement],
-        });
+        let result = IrGenerator::new(&semantic).generate_program(
+            &(Program {
+                statements: vec![statement],
+            }),
+        );
 
         assert!(result.errors.is_empty());
         assert_eq!(result.program.instructions.len(), 2);

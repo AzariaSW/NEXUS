@@ -1,0 +1,17 @@
+// Print a compact multiplication table
+let row: int = 1;
+let column: int = 1;
+let product: int = 0;
+
+print("MULTIPLICATION TABLE 1 TO 4");
+while (row <= 4) {
+    column = 1;
+    while (column <= 4) {
+        product = row * column;
+        print(row * 10 + column);
+        print(product);
+        column++;
+    }
+    row++;
+}
+print("Table completed");

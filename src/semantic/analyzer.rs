@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::parser::ast::{Expr, ExprKind, NodeId, Program, Stmt, StmtKind};
+use crate::parser::ast::{Expr, ExprKind, IncrementOp, NodeId, Program, Stmt, StmtKind};
 
 use super::error::{SemanticError, SemanticErrorKind};
 use super::events::SemanticEvent;
@@ -273,6 +273,45 @@ impl Analyzer {
             ExprKind::Identifier(name) => self.resolve_identifier(name, expression),
 
             ExprKind::Grouping(inner) => self.infer_expression(inner),
+
+            ExprKind::Increment { name, operator, .. } => {
+                let resolved = self
+                    .symbol_table
+                    .resolve(name)
+                    .map(|symbol| (symbol.id, symbol.ty));
+                match resolved {
+                    Some((symbol_id, ty)) => {
+                        self.resolved_symbols.insert(expression.id, symbol_id);
+                        self.events.push(SemanticEvent::VariableResolved {
+                            symbol_id,
+                            name: name.clone(),
+                            node_id: expression.id,
+                        });
+
+                        if ty == SemanticType::Int {
+                            Some(SemanticType::Int)
+                        } else {
+                            self.report_error(
+                                SemanticErrorKind::InvalidIncrementOperation {
+                                    operator: *operator,
+                                    operand: ty,
+                                },
+                                expression.id,
+                                expression.span,
+                            );
+                            None
+                        }
+                    }
+                    None => {
+                        self.report_error(
+                            SemanticErrorKind::UndeclaredVariable { name: name.clone() },
+                            expression.id,
+                            expression.span,
+                        );
+                        None
+                    }
+                }
+            }
 
             ExprKind::Unary { operator, operand } => {
                 let operand_type = self.infer_expression(operand)?;

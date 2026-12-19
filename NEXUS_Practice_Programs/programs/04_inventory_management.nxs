@@ -1,0 +1,39 @@
+// Inventory update simulation
+let item: string = "USB Drive";
+let stock: int = 12;
+let sold: int = 0;
+let deliveries: int = 0;
+let day: int = 1;
+
+print("INVENTORY: " + item);
+while (day <= 5) {
+    if (day == 2) {
+        stock += 8;
+        deliveries += 8;
+        print("Delivery received: 8");
+    }
+    if (day == 4) {
+        stock += 5;
+        deliveries += 5;
+        print("Delivery received: 5");
+    }
+
+    if (stock >= 3) {
+        stock -= 3;
+        sold += 3;
+        print("Three units sold");
+    } else {
+        print("Insufficient stock for daily sales");
+    }
+    print("Day " + day + " stock: " + stock);
+    day++;
+}
+
+print("Total sold: " + sold);
+print("Total delivered: " + deliveries);
+print("Final stock: " + stock);
+if (stock <= 4) {
+    print("Restock required");
+} else {
+    print("Stock level acceptable");
+}

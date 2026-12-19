@@ -1,0 +1,50 @@
+// Integrated NEXUS language feature showcase
+let application: string = "Campus Resource Monitor";
+let version: string = "1.0";
+let active_users: int = 3;
+let capacity: int = 5;
+let cpu_load: float = 42.5;
+let memory_load: float = 61.0;
+let system_online: bool = true;
+let warning: bool = false;
+
+print("APPLICATION: " + application);
+print("VERSION: " + version);
+print("ONLINE: " + system_online);
+print("ACTIVE USERS: " + active_users);
+
+if (system_online && active_users < capacity) {
+    print("Availability: ACCEPTING USERS");
+} else {
+    print("Availability: FULL OR OFFLINE");
+}
+
+let user_number: int = 1;
+while (user_number <= active_users) {
+    print("Checking user number: " + user_number);
+    user_number++;
+}
+
+if (cpu_load >= 80.0 || memory_load >= 85.0) {
+    warning = true;
+}
+if (warning) {
+    print("System warning: RESOURCE PRESSURE");
+} else {
+    print("System status: NORMAL");
+}
+
+{
+    let active_users: int = 1;
+    print("Temporary monitoring group: " + active_users);
+    active_users += 2;
+    print("Temporary group after update: " + active_users);
+}
+
+print("Global active users remain: " + active_users);
+print("CPU load: " + cpu_load);
+print("Memory load: " + memory_load);
+print("Capacity remaining: " + (capacity - active_users));
+print("Postfix sample: " + active_users++);
+print("Prefix sample: " + ++active_users);
+print("Final active users: " + active_users);

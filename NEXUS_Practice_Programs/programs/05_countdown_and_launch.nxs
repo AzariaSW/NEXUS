@@ -1,0 +1,20 @@
+// Countdown sequence
+let countdown: int = 5;
+let launches: int = 0;
+let status: string = "READY";
+
+print("Launch system: " + status);
+while (countdown > 0) {
+    print(countdown--);
+}
+
+print("Countdown complete");
+++launches;
+print("Launch count: " + launches);
+
+if (launches == 1 && countdown == 0) {
+    status = "LAUNCHED";
+} else {
+    status = "CHECK SYSTEM";
+}
+print("Final status: " + status);

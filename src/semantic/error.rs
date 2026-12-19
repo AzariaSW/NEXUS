@@ -1,4 +1,4 @@
-use crate::parser::ast::{BinaryOp, NodeId, Span, UnaryOp};
+use crate::parser::ast::{BinaryOp, IncrementOp, NodeId, Span, UnaryOp};
 
 use super::types::SemanticType;
 
@@ -20,6 +20,11 @@ pub enum SemanticErrorKind {
 
     InvalidUnaryOperation {
         operator: UnaryOp,
+        operand: SemanticType,
+    },
+
+    InvalidIncrementOperation {
+        operator: IncrementOp,
         operand: SemanticType,
     },
 
@@ -65,6 +70,14 @@ impl std::fmt::Display for SemanticError {
                 write!(
                     f,
                     "Unary operator {:?} cannot be applied to {:?}",
+                    operator, operand
+                )
+            }
+
+            SemanticErrorKind::InvalidIncrementOperation { operator, operand } => {
+                write!(
+                    f,
+                    "Increment/decrement operator {:?} cannot be applied to {:?}",
                     operator, operand
                 )
             }

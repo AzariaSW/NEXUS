@@ -1,6 +1,7 @@
 use crate::lexer::token::{Literal, Token, TokenKind};
 use crate::parser::ast::{
-    BinaryOp, Expr, ExprKind, NodeId, Position, Program, Span, Stmt, StmtKind, Type, UnaryOp,
+    BinaryOp, Expr, ExprKind, IncrementOp, NodeId, Position, Program, Span, Stmt, StmtKind, Type,
+    UnaryOp,
 };
 use crate::parser::error::ParseError;
 
@@ -145,6 +146,12 @@ impl Parser {
             return self.parse_while_statement();
         }
 
+        // Prefix increment/decrement are statements too: ++counter; / --counter;
+        if self.matches(&[TokenKind::PlusPlus, TokenKind::MinusMinus]) {
+            let operator = self.previous()?.clone();
+            return self.parse_prefix_increment_statement(operator);
+        }
+
         if self.check(&TokenKind::Identifier) {
             return self.parse_assignment();
         }
@@ -158,6 +165,8 @@ impl Parser {
                 TokenKind::While,
                 TokenKind::If,
                 TokenKind::Identifier,
+                TokenKind::PlusPlus,
+                TokenKind::MinusMinus,
             ],
         );
 
@@ -197,6 +206,8 @@ impl Parser {
                 || self.check(&TokenKind::While)
                 || self.check(&TokenKind::Print)
                 || self.check(&TokenKind::LeftBrace)
+                || self.check(&TokenKind::PlusPlus)
+                || self.check(&TokenKind::MinusMinus)
             {
                 return;
             }
@@ -351,7 +362,29 @@ impl Parser {
 
             TokenKind::Identifier => {
                 self.advance();
-                Some(self.make_identifier_expr(&token))
+                let identifier = self.make_identifier_expr(&token);
+
+                if self.matches(&[TokenKind::PlusPlus, TokenKind::MinusMinus]) {
+                    let operator = match &self.previous()?.kind {
+                        TokenKind::PlusPlus => IncrementOp::Increment,
+                        TokenKind::MinusMinus => IncrementOp::Decrement,
+                        _ => unreachable!(),
+                    };
+                    let end = self.previous()?.clone();
+                    let id = self.new_node_id();
+
+                    Some(Expr {
+                        id,
+                        span: self.make_span(&token, &end),
+                        kind: ExprKind::Increment {
+                            name: token.lexeme,
+                            operator,
+                            is_prefix: false,
+                        },
+                    })
+                } else {
+                    Some(identifier)
+                }
             }
 
             TokenKind::LeftParen => {
@@ -492,6 +525,32 @@ impl Parser {
     }
 
     fn parse_unary(&mut self) -> Option<Expr> {
+        if self.matches(&[TokenKind::PlusPlus, TokenKind::MinusMinus]) {
+            let start = self.previous()?.clone();
+            let name = self
+                .consume(
+                    TokenKind::Identifier,
+                    "Expected a variable name after the increment/decrement operator.",
+                )?
+                .clone();
+            let operator = match &start.kind {
+                TokenKind::PlusPlus => IncrementOp::Increment,
+                TokenKind::MinusMinus => IncrementOp::Decrement,
+                _ => unreachable!(),
+            };
+            let id = self.new_node_id();
+
+            return Some(Expr {
+                id,
+                span: self.make_span(&start, &name),
+                kind: ExprKind::Increment {
+                    name: name.lexeme,
+                    operator,
+                    is_prefix: true,
+                },
+            });
+        }
+
         let operator = if self.check(&TokenKind::Minus) {
             Some(UnaryOp::Negate)
         } else if self.check(&TokenKind::Bang) {
@@ -618,6 +677,44 @@ impl Parser {
         let end = self.consume(TokenKind::Semicolon, "Expected ';' after assignment.")?;
 
         let span = self.make_span(&start, &end);
+        let id = self.new_node_id();
+
+        Some(Stmt {
+            id,
+            span,
+            kind: StmtKind::Assignment {
+                name: name.lexeme,
+                value,
+            },
+        })
+    }
+
+    fn parse_prefix_increment_statement(&mut self, operator_token: Token) -> Option<Stmt> {
+        let name = self.consume(
+            TokenKind::Identifier,
+            "Expected a variable name after the increment/decrement operator.",
+        )?;
+
+        let operator = match &operator_token.kind {
+            TokenKind::PlusPlus => BinaryOp::Add,
+            TokenKind::MinusMinus => BinaryOp::Subtract,
+            _ => unreachable!(),
+        };
+
+        let left = self.make_identifier_expr(&name);
+        let one = Expr {
+            id: self.new_node_id(),
+            span: self.make_span(&name, &name),
+            kind: ExprKind::Literal(Literal::Integer(1)),
+        };
+        let value = self.make_binary_expr(left, operator, one);
+
+        let end = self.consume(
+            TokenKind::Semicolon,
+            "Expected ';' after increment/decrement statement.",
+        )?;
+
+        let span = self.make_span(&operator_token, &end);
         let id = self.new_node_id();
 
         Some(Stmt {

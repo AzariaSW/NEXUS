@@ -1,0 +1,26 @@
+// Calculate rectangle dimensions and classify the shape
+let width: float = 8.0;
+let height: float = 5.0;
+let area: float = width * height;
+let perimeter: float = 2.0 * (width + height);
+let difference: float = width - height;
+let negative_difference: float = -difference;
+
+print("RECTANGLE REPORT");
+print("Width: " + width);
+print("Height: " + height);
+print("Area: " + area);
+print("Perimeter: " + perimeter);
+print("Width-height difference: " + difference);
+print("Negative difference: " + negative_difference);
+
+if (width == height) {
+    print("Shape: SQUARE");
+} else {
+    print("Shape: RECTANGLE");
+}
+if (area > 30.0) {
+    print("Area category: LARGE");
+} else {
+    print("Area category: SMALL");
+}

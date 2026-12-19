@@ -1,0 +1,42 @@
+// Student result report
+let student: string = "Mikael";
+let course: string = "Compiler Design";
+let quiz: int = 18;
+let assignment: int = 17;
+let midterm: int = 24;
+let final_exam: int = 32;
+let total: int = quiz + assignment + midterm + final_exam;
+let passed: bool = total >= 50;
+
+print("STUDENT RESULT");
+print("Name: " + student);
+print("Course: " + course);
+print("Quiz: " + quiz);
+print("Assignment: " + assignment);
+print("Midterm: " + midterm);
+print("Final: " + final_exam);
+print("Total: " + total);
+
+if (total >= 90) {
+    print("Grade: A");
+} else {
+    if (total >= 80) {
+        print("Grade: B");
+    } else {
+        if (total >= 70) {
+            print("Grade: C");
+        } else {
+            if (total >= 50) {
+                print("Grade: D");
+            } else {
+                print("Grade: F");
+            }
+        }
+    }
+}
+
+if (passed) {
+    print("Status: PASS");
+} else {
+    print("Status: FAIL");
+}

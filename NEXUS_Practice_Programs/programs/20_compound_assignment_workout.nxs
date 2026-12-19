@@ -1,0 +1,17 @@
+// Exercise every compound assignment operator
+let amount: int = 100;
+print("Initial: " + amount);
+amount += 50;
+print("After += 50: " + amount);
+amount -= 20;
+print("After -= 20: " + amount);
+amount *= 2;
+print("After *= 2: " + amount);
+amount /= 5;
+print("After /= 5: " + amount);
+amount %= 7;
+print("After %= 7: " + amount);
+
+let note: string = "Result is ";
+note += amount;
+print(note);

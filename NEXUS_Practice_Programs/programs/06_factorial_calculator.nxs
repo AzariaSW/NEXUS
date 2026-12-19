@@ -1,0 +1,17 @@
+// Calculate factorial of a fixed positive integer
+let number: int = 6;
+let counter: int = 1;
+let factorial: int = 1;
+
+while (counter <= number) {
+    factorial *= counter;
+    counter++;
+}
+
+print("Number: " + number);
+print("Factorial: " + factorial);
+if (factorial == 720) {
+    print("Verification: correct");
+} else {
+    print("Verification: incorrect");
+}

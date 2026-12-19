@@ -1,0 +1,19 @@
+// Observe old and new values for increment/decrement
+let counter: int = 5;
+print("Starting value: " + counter);
+
+print("Postfix increment returns: " + counter++);
+print("Value after postfix increment: " + counter);
+
+print("Prefix increment returns: " + ++counter);
+print("Value after prefix increment: " + counter);
+
+print("Postfix decrement returns: " + counter--);
+print("Value after postfix decrement: " + counter);
+
+print("Prefix decrement returns: " + --counter);
+print("Value after prefix decrement: " + counter);
+
+let combined: int = counter++ + ++counter;
+print("Combined expression result: " + combined);
+print("Value after combined expression: " + counter);

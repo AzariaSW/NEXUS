@@ -1,0 +1,24 @@
+// Display selected Boolean logic cases
+let p: bool = true;
+let q: bool = false;
+let and_result: bool = p && q;
+let or_result: bool = p || q;
+let not_p: bool = !p;
+let not_q: bool = !q;
+let same: bool = p == q;
+let different: bool = p != q;
+
+print("P: " + p);
+print("Q: " + q);
+print("P AND Q: " + and_result);
+print("P OR Q: " + or_result);
+print("NOT P: " + not_p);
+print("NOT Q: " + not_q);
+print("P equals Q: " + same);
+print("P differs from Q: " + different);
+
+if (and_result || different) {
+    print("Combined condition: TRUE");
+} else {
+    print("Combined condition: FALSE");
+}

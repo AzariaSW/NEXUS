@@ -23,7 +23,7 @@ NEXUS programs are processed through a multi-stage compiler consisting of:
 
 This document specifies the language's lexical structure, grammar, operators, type system, scope rules, and supported constructs.
 
-It also documents syntax and language features that are not currently supported.
+The grammar and semantic rules in this document describe the language constructs accepted by the current parser and compiler.
 
 ---
 
@@ -159,26 +159,47 @@ The lexer recognizes the following operators.
 | `/`    | Slash   |
 | `%`    | Percent |
 
-### 4.2 Increment and Decrement Tokens
+### 4.2 Increment and Decrement
 
-| Symbol | Token      |
-| ------ | ---------- |
-| `++`   | PlusPlus   |
-| `--`   | MinusMinus |
+| Symbol | Token      | Meaning                  |
+| ------ | ---------- | ------------------------ |
+| `++`   | PlusPlus   | Increment by one         |
+| `--`   | MinusMinus | Decrement by one         |
 
-These operators are recognized by the lexer but are **not currently accepted by the parser as language constructs**.
+Both prefix and postfix forms are supported as statements and expressions:
 
-### 4.3 Compound Assignment Tokens
+```nexus
+let count: int = 1;
+count++;
+++count;
+print(count++); // prints the old value, then increments
+print(++count); // increments first, then prints the new value
+```
 
-| Symbol | Token        |
-| ------ | ------------ |
-| `+=`   | PlusEqual    |
-| `-=`   | MinusEqual   |
-| `*=`   | StarEqual    |
-| `/=`   | SlashEqual   |
-| `%=`   | PercentEqual |
+Increment and decrement apply to `int` variables only. Both forms update the variable by one. In an expression, postfix (`count++` / `count--`) evaluates to the value before the update, while prefix (`++count` / `--count`) evaluates to the value after the update.
 
-These operators are recognized by the lexer but are **not currently accepted by the parser**. The implemented assignment statement uses `=`.
+### 4.3 Compound Assignment
+
+| Symbol | Token        | Equivalent operation |
+| ------ | ------------ | -------------------- |
+| `+=`   | PlusEqual    | `x = x + value`      |
+| `-=`   | MinusEqual   | `x = x - value`      |
+| `*=`   | StarEqual    | `x = x * value`      |
+| `/=`   | SlashEqual   | `x = x / value`      |
+| `%=`   | PercentEqual | `x = x % value`      |
+
+Compound assignments are supported as statements:
+
+```nexus
+let total: int = 10;
+total += 5;
+total -= 2;
+total *= 3;
+total /= 2;
+total %= 4;
+```
+
+The resulting operation must satisfy the same operand and assignment type rules as its expanded form. In particular, `+=` can perform string concatenation when the target is a string.
 
 ### 4.4 Comparison Operators
 
@@ -287,7 +308,13 @@ type                    → "int"
                         | "bool"
                         | "string" ;
 
-assignment              → IDENTIFIER "=" expression ";" ;
+assignment              → IDENTIFIER assignment_operator expression ";"
+                        | IDENTIFIER increment_operator ";"
+                        | increment_operator IDENTIFIER ";" ;
+
+assignment_operator     → "=" | "+=" | "-=" | "*=" | "/=" | "%=" ;
+
+increment_operator      → "++" | "--" ;
 
 print_statement         → "print" "(" expression ")" ";" ;
 
@@ -309,14 +336,21 @@ let active: bool = true;
 let name: string = "NEXUS";
 ```
 
-Assignments use the `=` operator:
+Assignments support ordinary, compound, and increment/decrement forms:
 
 ```nexus
 age = 25;
-age = age + 1;
+age += 1;
+age -= 1;
+age++;
+++age;
 ```
 
 The parser checks whether the assignment has the correct grammatical structure. Semantic analysis checks whether the variable exists and whether the assigned value has a compatible type.
+
+Compound assignment follows the type rules of the equivalent binary operation. For example, `total += 2` requires a valid `total + 2` operation and a result compatible with the declared type of `total`. String `+=` uses the language's string-concatenation behavior.
+
+Increment and decrement update an existing `int` variable by exactly one. They are also valid expressions, including inside `print(...)` and larger expressions. Postfix evaluates to the original value before updating; prefix updates first and evaluates to the new value. Applying either form to `float`, `bool`, or `string` variables produces a semantic error.
 
 Print statements require parentheses and a semicolon:
 
@@ -353,13 +387,13 @@ While statements require a parenthesized condition and a block body:
 ```nexus
 while (count < 5) {
     print(count);
-    count = count + 1;
+    count++;
 }
 ```
 
 ### 7.3 Expressions
 
-Expressions currently support literals, identifiers, grouping, unary operators, and binary operators.
+Expressions currently support literals, identifiers, grouping, prefix and postfix increment/decrement, unary operators, and binary operators.
 
 ```ebnf
 expression              → logical_or ;
@@ -376,8 +410,11 @@ term                    → factor { ( "+" | "-" ) factor } ;
 
 factor                  → unary { ( "*" | "/" | "%" ) unary } ;
 
-unary                   → ( "!" | "-" ) unary
-                        | primary ;
+unary                   → ( "++" | "--" ) IDENTIFIER
+                        | ( "!" | "-" ) unary
+                        | postfix ;
+
+postfix                 → primary [ "++" | "--" ] ;
 
 primary                 → INTEGER
                         | FLOAT
@@ -393,18 +430,23 @@ Operators at higher levels in this table bind more tightly.
 
 | Precedence (highest first) | Operators            | Associativity |
 | -------------------------- | -------------------- | ------------- |
-| 1                          | Unary `!`, `-`       | Right         |
-| 2                          | `*`, `/`, `%`        | Left          |
-| 3                          | `+`, `-`             | Left          |
-| 4                          | `<`, `>`, `<=`, `>=` | Left          |
-| 5                          | `==`, `!=`           | Left          |
-| 6                          | `&&`                 | Left          |
-| 7                          | `||`                 | Left          |
+| 1                          | Postfix `++`, `--`   | Left          |
+| 2                          | Prefix `++`, `--`, unary `!`, `-` | Right |
+| 3                          | `*`, `/`, `%`        | Left          |
+| 4                          | `+`, `-`             | Left          |
+| 5                          | `<`, `>`, `<=`, `>=` | Left          |
+| 6                          | `==`, `!=`           | Left          |
+| 7                          | `&&`                 | Left          |
+| 8                          | `||`                 | Left          |
 
 For example:
 
 ```nexus
 print(10 + 2 * 3);
+
+let count: int = 4;
+print(count++); // 4, then count becomes 5
+print(++count); // count becomes 6, then prints 6
 ```
 
 is grouped as:
@@ -890,15 +932,9 @@ Both statements can be syntactically parsed. However, semantic analysis reports 
 
 ## 13. Syntax Not Yet Supported by the Parser
 
-The lexer recognizes some tokens that do not yet participate in parser grammar productions:
+The comma token (`,`) is recognized by the lexer but is not used by a parser production.
 
-- Increment and decrement: `++`, `--`.
-- Compound assignment: `+=`, `-=`, `*=`, `/=`, `%=`.
-- Comma punctuation: `,`.
-
-Standalone expression statements are also not part of the current grammar. For example, `10 + 20;` is not an accepted statement.
-
-These are lexer-recognized tokens, not currently supported NEXUS language statements.
+Standalone expression statements are not part of the current grammar. For example, `10 + 20;` is not an accepted statement. Increment/decrement expressions are supported within other expressions, but a bare expression such as `value++;` is parsed through the dedicated assignment-statement form.
 
 ---
 
@@ -949,6 +985,8 @@ This program demonstrates:
 - While loops.
 - Nested scopes and variable shadowing.
 - Variable assignment and resolution.
+- Compound assignment operators.
+- Prefix and postfix integer increment/decrement.
 
 The program can be compiled and executed by the NEXUS compiler.
 
@@ -960,17 +998,16 @@ NEXUS currently supports a limited set of language constructs.
 
 The following features are not currently implemented:
 
-- Increment and decrement statements.
-- Compound assignment statements.
 - Functions and function calls.
 - Arrays and collections.
 - User-defined types.
 - Explicit type conversion.
 - Input statements.
 - Standalone expression statements.
-- Code generation and bytecode.
 - Function parameters and return values.
-- Advanced runtime facilities.
+- A standard library and advanced runtime facilities.
+- Persistent bytecode serialization and loading.
+- Debugger and language-server integration.
 
 These features may be considered in later versions of NEXUS.
 

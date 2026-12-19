@@ -1,0 +1,30 @@
+// Calculate a small shopping receipt
+let item_one: string = "Notebook";
+let item_two: string = "Pen";
+let item_three: string = "Folder";
+let quantity_one: int = 2;
+let quantity_two: int = 5;
+let quantity_three: int = 1;
+let price_one: int = 120;
+let price_two: int = 15;
+let price_three: int = 45;
+let subtotal: int = 0;
+
+subtotal += quantity_one * price_one;
+subtotal += quantity_two * price_two;
+subtotal += quantity_three * price_three;
+let discount: int = 30;
+let total: int = subtotal - discount;
+
+print("SHOPPING RECEIPT");
+print(item_one + " x " + quantity_one + " = " + (quantity_one * price_one));
+print(item_two + " x " + quantity_two + " = " + (quantity_two * price_two));
+print(item_three + " x " + quantity_three + " = " + (quantity_three * price_three));
+print("Subtotal: " + subtotal);
+print("Discount: " + discount);
+print("Total due: " + total);
+if (total <= 400) {
+    print("Payment category: SMALL PURCHASE");
+} else {
+    print("Payment category: LARGE PURCHASE");
+}

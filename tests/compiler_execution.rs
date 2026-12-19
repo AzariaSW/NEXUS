@@ -116,6 +116,148 @@ fn arithmetic_precedence_executes_correctly() {
 }
 
 #[test]
+fn compound_assignment_and_increment_decrement_execute_correctly() {
+    let source = r#"
+        let value: int = 10;
+        value += 5;
+        print(value);
+        value -= 2;
+        value *= 2;
+        value /= 2;
+        value %= 5;
+        value++;
+        ++value;
+        value--;
+        --value;
+        print(value);
+    "#;
+
+    let output = run_nexus_program(source);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(
+        output.status.success(),
+        "Compilation/execution failed.\nstderr:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        stdout.contains("15\n3"),
+        "Expected values 15 and 3.\nstdout:\n{}",
+        stdout
+    );
+}
+
+#[test]
+fn string_compound_addition_uses_string_concatenation() {
+    let source = r#"
+        let message: string = "Count: ";
+        message += 3;
+        print(message);
+    "#;
+
+    let output = run_nexus_program(source);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(
+        output.status.success(),
+        "Compilation/execution failed.\nstderr:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        stdout.contains("Count: 3"),
+        "Unexpected output:\n{}",
+        stdout
+    );
+}
+
+#[test]
+fn incrementing_non_integer_variable_is_rejected() {
+    let test_id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
+    let test_dir = std::env::temp_dir().join(format!(
+        "nexus_increment_type_test_{}_{}",
+        std::process::id(),
+        test_id
+    ));
+
+    std::fs::create_dir_all(&test_dir).expect("Failed to create temporary test directory");
+    std::fs::write(
+        test_dir.join("test.nxs"),
+        "let active: bool = true; print(active++);",
+    )
+    .expect("Failed to write test source");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_nexus"))
+        .arg("test.nxs")
+        .current_dir(&test_dir)
+        .output()
+        .expect("Failed to execute NEXUS compiler");
+
+    let semantic_report = std::fs::read_to_string(test_dir.join("test_semantic.txt"))
+        .expect("Failed to read semantic report");
+    std::fs::remove_dir_all(&test_dir).expect("Failed to remove temporary test directory");
+
+    assert!(
+        !output.status.success(),
+        "A Boolean variable must not be incrementable."
+    );
+    assert!(
+        semantic_report.contains("cannot be applied"),
+        "Expected an invalid increment type diagnostic.\nSemantic report:\n{}",
+        semantic_report
+    );
+}
+
+#[test]
+fn prefix_and_postfix_increment_decrement_print_the_correct_values() {
+    let source = r#"
+        let value: int = 5;
+        print(value++);
+        print(value);
+        print(++value);
+        print(value--);
+        print(--value);
+        print(value);
+    "#;
+
+    let output = run_nexus_program(source);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(
+        output.status.success(),
+        "Compilation/execution failed.\nstderr:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        stdout.contains("5\n6\n7\n7\n5\n5"),
+        "Prefix/postfix operations returned unexpected values.\nstdout:\n{}",
+        stdout
+    );
+}
+
+#[test]
+fn increments_can_be_used_inside_larger_print_expressions() {
+    let source = r#"
+        let value: int = 3;
+        print(value++ + ++value);
+        print(value);
+    "#;
+
+    let output = run_nexus_program(source);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(
+        output.status.success(),
+        "Compilation/execution failed.\nstderr:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        stdout.contains("8\n5"),
+        "Expected postfix 3 + prefix 5 = 8, followed by 5.\nstdout:\n{}",
+        stdout
+    );
+}
+
+#[test]
 fn runtime_error_displays_source_location() {
     let source = "let result: int = 10 / 0;\nprint(result);";
 

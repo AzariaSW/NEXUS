@@ -56,6 +56,13 @@ pub enum UnaryOp {
     Not,    // !
 }
 
+/// Increment/decrement operators used in expressions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IncrementOp {
+    Increment,
+    Decrement,
+}
+
 /// Binary operators.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BinaryOp {
@@ -104,6 +111,13 @@ pub enum ExprKind {
     Unary {
         operator: UnaryOp,
         operand: Box<Expr>,
+    },
+
+    /// Prefix or postfix integer increment/decrement expression.
+    Increment {
+        name: String,
+        operator: IncrementOp,
+        is_prefix: bool,
     },
 
     /// Binary expression: x + y, x * y, etc.

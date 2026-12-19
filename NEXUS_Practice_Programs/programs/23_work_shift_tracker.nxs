@@ -1,0 +1,34 @@
+// Calculate weekly work hours from fixed daily values
+let day: int = 1;
+let hours: int = 0;
+let weekly_total: int = 0;
+let overtime: int = 0;
+
+while (day <= 5) {
+    if (day == 1) {
+        hours = 8;
+    } else {
+        if (day == 2) {
+            hours = 9;
+        } else {
+            if (day == 3) {
+                hours = 7;
+            } else {
+                if (day == 4) {
+                    hours = 8;
+                } else {
+                    hours = 10;
+                }
+            }
+        }
+    }
+    weekly_total += hours;
+    print("Day " + day + " hours: " + hours);
+    day++;
+}
+
+if (weekly_total > 40) {
+    overtime = weekly_total - 40;
+}
+print("Weekly hours: " + weekly_total);
+print("Overtime hours: " + overtime);

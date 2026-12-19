@@ -1,0 +1,25 @@
+// Build a formatted status message
+let product: string = "NEXUS Compiler";
+let version: string = "1.0";
+let build_number: int = 27;
+let memory_usage: float = 12.5;
+let stable: bool = true;
+let message: string = "";
+
+message += "Product: ";
+message += product;
+message += " | Version: ";
+message += version;
+message += " | Build: ";
+message += build_number;
+message += " | Memory: ";
+message += memory_usage;
+message += " MB";
+
+print(message);
+print("Stable release: " + stable);
+if (stable) {
+    print("Status: READY FOR TESTING");
+} else {
+    print("Status: DEVELOPMENT BUILD");
+}

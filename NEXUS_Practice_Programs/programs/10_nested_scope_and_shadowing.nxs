@@ -1,0 +1,21 @@
+// Demonstrate nested lexical scopes
+let value: int = 100;
+let label: string = "GLOBAL";
+print(label + " value: " + value);
+
+{
+    let value: int = 50;
+    let label: string = "OUTER BLOCK";
+    print(label + " value: " + value);
+
+    {
+        let value: int = 25;
+        print("INNER BLOCK value: " + value);
+        print("Outer label remains visible: " + label);
+    }
+
+    print("Back to outer value: " + value);
+}
+
+print("Back to global value: " + value);
+print("Back to global label: " + label);

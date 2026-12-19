@@ -1,0 +1,27 @@
+// Evaluate course registration requirements
+let prerequisites_passed: bool = true;
+let tuition_cleared: bool = true;
+let seats_available: bool = false;
+let advisor_approval: bool = true;
+let academic_eligible: bool = prerequisites_passed && tuition_cleared;
+let registration_allowed: bool = academic_eligible && seats_available && advisor_approval;
+
+print("COURSE REGISTRATION");
+print("Academic eligibility: " + academic_eligible);
+print("Seats available: " + seats_available);
+print("Advisor approval: " + advisor_approval);
+
+if (registration_allowed) {
+    print("Registration: APPROVED");
+} else {
+    print("Registration: NOT APPROVED");
+    if (!academic_eligible) {
+        print("Reason: Academic or payment requirement");
+    } else {
+        if (!seats_available) {
+            print("Reason: No seats available");
+        } else {
+            print("Reason: Advisor approval missing");
+        }
+    }
+}
