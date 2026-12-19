@@ -75,7 +75,7 @@ The current implementation supports:
 - Single- and double-quoted strings with supported escape sequences.
 - Lexical, syntax, semantic, IR, bytecode-validation, and runtime diagnostics.
 - TAC generation, optimization, bytecode generation, bytecode validation, and VM execution.
-- Text reports generated alongside the source file.
+- Text reports generated in one directory.
 
 ### Out of scope
 
@@ -128,7 +128,7 @@ This section records the functional and non-functional requirements that guide t
 | FR-13 | Bytecode validation | Validate slot references, jump targets, instruction operands, and stack-type behavior. |
 | FR-14 | Program execution | Execute validated bytecode in the custom stack-based VM. |
 | FR-15 | Runtime diagnostics | Detect runtime failures such as invalid stack/slot use, division by zero, and arithmetic errors, and retain source context where available. |
-| FR-16 | Report generation | Generate lexer, parser, semantic, IR, and bytecode text reports beside the input source. |
+| FR-16 | Report generation | Generate lexer, parser, semantic, IR, and bytecode text reports of one file in a one directory. |
 | FR-17 | Program output | Display the output produced by NEXUS `print` instructions. |
 
 ## 2.2 Non-Functional Requirements
@@ -175,18 +175,36 @@ This section records the functional and non-functional requirements that guide t
 **Solution in NEXUS.** NEXUS uses a sequential Pipe-and-Filter organization. Each compiler stage acts as a filter: it receives an input representation, performs its transformation, and produces an output representation or diagnostics. The connectors are in-process data handoffs (function calls and returned Rust structures), not network pipes or operating-system processes.
 
 ```mermaid
-flowchart LR
-    SRC[".nxs source"] --> LEX["Lexer\ncharacters → tokens"]
-    LEX --> PAR["Parser\ntokens → AST"]
-    PAR --> SEM["Semantic analyzer\nAST → semantic result"]
-    SEM --> IRG["IR generator\nAST + semantic result → TAC"]
-    IRG --> IRV["IR validator"]
-    IRV --> OPT["Optimizer\nfold / propagate / eliminate"]
-    OPT --> IRV2["Optimized IR validator"]
-    IRV2 --> BC["Bytecode generator"]
-    BC --> BCV["Bytecode validator"]
-    BCV --> VM["Stack-based VM"]
-    VM --> OUT["Program output"]
+flowchart TD
+    A["NEXUS Source (.nxs)"] --> B["Lexical Analysis"]
+    B --> C["Syntax Analysis"]
+    C --> D{"Lexical and syntax errors?"}
+
+    D -->|Yes| E["Generate diagnostic reports"]
+    D -->|No| F["Semantic Analysis"]
+
+    F --> G{"Semantic errors?"}
+    G -->|Yes| E
+    G -->|No| H["TAC Generation"]
+
+    H --> I["Initial IR Validation"]
+    I --> J{"IR valid?"}
+    J -->|No| E
+    J -->|Yes| K["IR Optimization"]
+
+    K --> L["Optimized IR Validation"]
+    L --> M{"Optimized IR valid?"}
+    M -->|No| E
+    M -->|Yes| N["Bytecode Generation"]
+
+    N --> O["Bytecode Validation"]
+    O --> P{"Bytecode valid?"}
+    P -->|No| E
+    P -->|Yes| Q["Stack-Based Virtual Machine"]
+
+    Q --> R["Program Output or Runtime Error"]
+    E --> S["Compiler Reports"]
+    R --> S
 ```
 
 **Why this pattern was chosen.**
@@ -310,198 +328,428 @@ The implementation uses Rust structs and enums rather than an inheritance-heavy 
 
 ```mermaid
 classDiagram
-  class Scanner {
-    -source: Vec~char~
-    -start: usize
-    -current: usize
-    -line: usize
-    -column: usize
-    +new(source)
-    +scan_tokens() ScanResult
-  }
-  class ScanResult {
-    +tokens: Vec~Token~
-    +errors: Vec~LexError~
-  }
-  class Token {
-    +kind: TokenKind
-    +lexeme: String
-    +literal: Option~Literal~
-    +line: usize
-    +column: usize
-  }
-  class Parser {
-    -tokens: Vec~Token~
-    -current: usize
-    -errors: Vec~ParseError~
-    +new(tokens)
-    +parse_program() Program
-    +errors() ParseError[]
-  }
-  class Program {
-    +statements: Vec~Stmt~
-  }
-  class Stmt {
-    +id: NodeId
-    +span: Span
-    +kind: StmtKind
-  }
-  class Expr {
-    +id: NodeId
-    +span: Span
-    +kind: ExprKind
-  }
-  class Analyzer {
-    +new()
-    +analyze(program) SemanticResult
-  }
-  class SemanticResult {
-    +expression_types
-    +resolved_symbols
-    +symbols
-    +scopes
-    +events
-    +errors
-  }
-  class SymbolTable {
-    +declare()
-    +resolve()
-    +enter_scope()
-    +exit_scope()
-  }
-  class IrGenerator {
-    +generate_program(program) IrResult
-  }
-  class IrProgram {
-    +instructions
-  }
-  class BytecodeGenerator {
-    +generate(ir, semantic) BytecodeResult
-  }
-  class BytecodeProgram {
-    +instructions
-    +slots
-  }
-  class VirtualMachine {
-    -instruction_pointer
-    -stack
-    -slots
-    -output
-    +new(program)
-    +run() Result
-    +output()
-  }
-  class RuntimeValue
-  Scanner --> ScanResult : produces
-  ScanResult o-- Token
-  Parser --> Program : constructs
-  Program o-- Stmt
-  Stmt o-- Expr
-  Analyzer --> SemanticResult : produces
-  Analyzer --> SymbolTable : uses
-  SemanticResult o-- SymbolTable : symbol and scope data
-  IrGenerator --> IrProgram : produces
-  IrGenerator --> SemanticResult : reads
-  BytecodeGenerator --> BytecodeProgram : produces
-  BytecodeGenerator --> IrProgram : reads
-  VirtualMachine --> BytecodeProgram : executes
-  VirtualMachine o-- RuntimeValue : stores
+    class Scanner {
+        -source: Vec~char~
+        -start: usize
+        -current: usize
+        -line: usize
+        -column: usize
+        +new(source)
+        +scan_tokens() ScanResult
+    }
+
+    class ScanResult {
+        +tokens: Vec~Token~
+        +errors: Vec~LexError~
+    }
+
+    class Token {
+        +kind: TokenKind
+        +lexeme: String
+        +literal: Option~Literal~
+        +line: usize
+        +column: usize
+    }
+
+    class Parser {
+        -tokens: Vec~Token~
+        -current: usize
+        -errors: Vec~ParseError~
+        +new(tokens)
+        +parse_program() Program
+    }
+
+    class Program {
+        +statements: Vec~Stmt~
+    }
+
+    class Stmt {
+        +id: NodeId
+        +span: Span
+        +kind: StmtKind
+    }
+
+    class Expr {
+        +id: NodeId
+        +span: Span
+        +kind: ExprKind
+    }
+
+    class Analyzer {
+        +new()
+        +analyze(program) SemanticResult
+    }
+
+    class SemanticResult {
+        +expression_types
+        +resolved_symbols
+        +declared_symbols
+        +symbols
+        +scopes
+        +events
+        +errors
+    }
+
+    class SymbolTable {
+        +declare()
+        +resolve()
+        +enter_scope()
+        +exit_scope()
+    }
+
+    class Symbol
+    class Scope
+
+    class IrGenerator {
+        +new(semantic)
+        +generate_program(program) IrGenerationResult
+    }
+
+    class IrGenerationResult {
+        +program: IrProgram
+        +errors
+    }
+
+    class IrProgram {
+        +instructions
+        +temporary_types
+    }
+
+    class IrValidator {
+        +validate()
+    }
+
+    class Optimizer {
+        +optimize(program) OptimizationStats
+    }
+
+    class BytecodeGenerator {
+        +new()
+        +generate(ir, semantic) BytecodeGenerationResult
+    }
+
+    class BytecodeProgram {
+        +instructions
+        +slots
+        +variable_slots
+        +temporary_slots
+    }
+
+    class BytecodeValidator {
+        +validate(program)
+    }
+
+    class VirtualMachine {
+        -instruction_pointer
+        -stack
+        -slots
+        -output
+        +new(program)
+        +run() Result
+        +output()
+    }
+
+    class RuntimeValue
+
+    Scanner --> ScanResult : produces
+    ScanResult o-- Token
+
+    Parser --> Program : constructs
+    Program o-- Stmt
+    Stmt --> Expr : contains expressions
+
+    Analyzer --> SemanticResult : produces
+    Analyzer --> SymbolTable : uses internally
+    SemanticResult o-- Symbol
+    SemanticResult o-- Scope
+
+    IrGenerator --> SemanticResult : receives
+    IrGenerator --> Program : processes
+    IrGenerator --> IrGenerationResult : produces
+    IrGenerationResult o-- IrProgram
+
+    IrValidator --> IrProgram : validates
+    Optimizer --> IrProgram : optimizes
+
+    BytecodeGenerator --> IrProgram : reads
+    BytecodeGenerator --> SemanticResult : reads
+    BytecodeGenerator --> BytecodeProgram : produces
+
+    BytecodeValidator --> BytecodeProgram : validates
+    VirtualMachine --> BytecodeProgram : executes
+    VirtualMachine o-- RuntimeValue : stores
 ```
 
 ### 3.4.3 Sequence Diagram: Successful Compilation and Execution
 
 ```mermaid
 sequenceDiagram
-  actor User
-  participant CLI as Compiler Driver
-  participant Lexer
-  participant Parser
-  participant Sem as Semantic Analyzer
-  participant IR as IR Generator / Validator
-  participant Opt as Optimizer
-  participant BC as Bytecode Generator / Validator
-  participant VM as Virtual Machine
+    actor User
+    participant CLI as Compiler Driver
+    participant Lexer
+    participant Parser
+    participant Sem as Semantic Analyzer
+    participant IR as IR Generator and Validator
+    participant Optimizer
+    participant BC as Bytecode Generator and Validator
+    participant VM as Virtual Machine
 
-  User->>CLI: nexus program.nxs
-  CLI->>CLI: Read source and create report files
-  CLI->>Lexer: scan_tokens(source)
-  Lexer-->>CLI: tokens + lexical errors
-  CLI->>Parser: parse_program(tokens)
-  Parser-->>CLI: AST + parse errors
-  alt Lexical or syntax errors exist
-    CLI-->>User: Diagnostics; later stages skipped
-  else Front end valid
-    CLI->>Sem: analyze(AST)
-    Sem-->>CLI: SemanticResult
-    alt Semantic errors exist
-      CLI-->>User: Semantic diagnostics; IR and runtime skipped
-    else Semantically valid
-      CLI->>IR: generate_program(AST, SemanticResult)
-      IR-->>CLI: TAC + generation errors
-      CLI->>IR: validate(TAC)
-      IR-->>CLI: validation result
-      alt IR valid
-        CLI->>Opt: optimize(TAC)
-        Opt-->>CLI: optimized TAC + statistics
-        CLI->>IR: validate(optimized TAC)
-        IR-->>CLI: validation result
-        alt Optimized IR valid
-          CLI->>BC: generate(optimized TAC)
-          BC-->>CLI: BytecodeProgram
-          CLI->>BC: validate(bytecode)
-          BC-->>CLI: validation result
-          alt Bytecode valid
-            CLI->>VM: run(bytecode)
-            VM-->>CLI: output or RuntimeError
-            CLI-->>User: Program output / runtime diagnostic + reports
-          else Bytecode invalid
-            CLI-->>User: Bytecode validation diagnostics
-          end
-        else Optimized IR invalid
-          CLI-->>User: Optimized IR validation diagnostics
+    User->>CLI: nexus run program.nxs
+    CLI->>CLI: Read source file
+    CLI->>CLI: Create report directory
+    CLI->>CLI: Create five report files
+
+    CLI->>Lexer: scan_tokens(source)
+    Lexer-->>CLI: Tokens and lexical errors
+    CLI->>CLI: Write lexer report
+
+    CLI->>Parser: parse_program(tokens)
+    Parser-->>CLI: AST and parser errors
+    CLI->>CLI: Write parser report
+
+    alt Lexical or syntax errors exist
+        CLI->>CLI: Skip semantic analysis
+        CLI-->>User: Diagnostics and reports
+    else Front end valid
+        CLI->>Sem: analyze(AST)
+        Sem-->>CLI: SemanticResult
+        CLI->>CLI: Write semantic report
+
+        alt Semantic errors exist
+            CLI->>CLI: Skip IR generation
+            CLI-->>User: Semantic diagnostics and reports
+        else Semantically valid
+            CLI->>IR: generate_program(AST)
+            Note over IR: Generator uses SemanticResult
+            IR-->>CLI: TAC and generation errors
+
+            CLI->>IR: Validate generated TAC
+            IR-->>CLI: Validation result
+
+            alt Initial IR invalid
+                CLI-->>User: IR diagnostics and reports
+            else Initial IR valid
+                CLI->>Optimizer: Optimize TAC
+                Optimizer-->>CLI: Optimized TAC and statistics
+
+                CLI->>IR: Validate optimized TAC
+                IR-->>CLI: Validation result
+
+                alt Optimized IR invalid
+                    CLI-->>User: IR validation diagnostics
+                else Optimized IR valid
+                    CLI->>BC: Generate bytecode
+                    BC-->>CLI: BytecodeProgram and errors
+
+                    CLI->>BC: Validate bytecode
+                    BC-->>CLI: Validation result
+
+                    alt Bytecode invalid
+                        CLI-->>User: Bytecode diagnostics
+                    else Bytecode valid
+                        CLI->>VM: run(bytecode)
+                        VM-->>CLI: Output or RuntimeError
+
+                        CLI->>CLI: Write execution results
+                        CLI-->>User: Program output or runtime diagnostic
+                    end
+                end
+            end
         end
-      else IR invalid
-        CLI-->>User: IR validation diagnostics
-      end
     end
-  end
+
+    Note over CLI,VM: Reports are stored in the source file sibling report directory
 ```
 
 ### 3.4.4 Component Diagram
 
 ```mermaid
 flowchart TB
-  CLI["CLI and Compiler Driver"]
-  subgraph FRONT["Front End"]
-    LEX["Lexer"]
-    PAR["Parser + AST"]
-    SEM["Semantic Analyzer + Symbol Table"]
-  end
-  subgraph MID["Intermediate Code"]
-    IRG["TAC Generator"]
-    IRV["IR Validator"]
-    OPT["Optimization Passes"]
-  end
-  subgraph BACK["Back End and Runtime"]
-    BCG["Bytecode Generator"]
-    BCV["Bytecode Validator"]
-    VM["Stack-Based Virtual Machine"]
-  end
-  REP["Report Files"]
-  OUT["Program Output"]
-  CLI --> LEX --> PAR --> SEM --> IRG --> IRV --> OPT --> IRV
-  IRV --> BCG --> BCV --> VM --> OUT
-  CLI --> REP
-  LEX -. diagnostics .-> REP
-  PAR -. AST and diagnostics .-> REP
-  SEM -. semantic result and diagnostics .-> REP
-  IRG -. TAC and diagnostics .-> REP
-  OPT -. statistics and optimized TAC .-> REP
-  BCG -. bytecode .-> REP
-  BCV -. validation diagnostics .-> REP
-  VM -. runtime diagnostics .-> REP
+    CLI["CLI and Compiler Driver"]
+
+    subgraph FRONT["Front End"]
+        LEX["Lexer"]
+        PAR["Parser and AST"]
+        SEM["Semantic Analyzer and Symbol Table"]
+    end
+
+    subgraph MID["Intermediate Representation"]
+        IRG["TAC Generator"]
+        IRV1["Initial IR Validator"]
+        OPT["Optimization Passes"]
+        IRV2["Optimized IR Validator"]
+    end
+
+    subgraph BACK["Back End and Runtime"]
+        BCG["Bytecode Generator"]
+        BCV["Bytecode Validator"]
+        VM["Stack-Based Virtual Machine"]
+    end
+
+    REP["Five Compiler Report Files"]
+    OUT["Program Output / Runtime Diagnostics"]
+
+    CLI --> LEX
+    LEX --> PAR
+    PAR --> SEM
+    SEM --> IRG
+    IRG --> IRV1
+    IRV1 --> OPT
+    OPT --> IRV2
+    IRV2 --> BCG
+    BCG --> BCV
+    BCV --> VM
+    VM --> OUT
+
+    CLI -.-> REP
+    LEX -.-> REP
+    PAR -.-> REP
+    SEM -.-> REP
+    IRG -.-> REP
+    OPT -.-> REP
+    BCG -.-> REP
+    BCV -.-> REP
+    VM -.-> REP
 ```
 
+## 3.5 Deployment Architecture
+
+NEXUS is deployed as a local command-line application. Its compiler stages and virtual machine execute within one process on the user's machine. The system does not require a remote server, database, network service, or separate runtime installation.
+
+The project supports three ways to obtain the executable:
+
+1. **Build from source:** Cargo compiles the Rust project and produces the executable.
+2. **Cargo installation:** `cargo install --path . --locked` installs the executable into Cargo's configured binary directory.
+3. **Standalone Windows distribution:** A release executable is distributed with the Windows installer scripts. The installer copies the executable into the current user's local programs directory and adds that directory to the user's PATH.
+
+### 3.5.1 Deployment Environment
+
+| Deployment element | Description |
+|---|---|
+| Target application | NEXUS compiler executable (`nexus.exe` on Windows). |
+| Operating environment | Local user machine running a supported operating system. |
+| Windows installation directory | `%LOCALAPPDATA%\Programs\NEXUS`. |
+| Command discovery | The installation directory is added to the current user's `PATH`. |
+| Installer | `install.bat` launches `install.ps1`. |
+| Input | A NEXUS source file with the `.nxs` extension. |
+| Output | Program output, compiler diagnostics, and five text reports. |
+| Runtime | Custom NEXUS virtual machine executing generated bytecode in memory. |
+
+The standalone Windows installer does not require administrator privileges because it installs into the current user's application directory and modifies the user's PATH rather than the system PATH.
+
+### 3.5.2 Deployment Diagram
+
+```mermaid
+flowchart TB
+
+    subgraph DEV["Developer / Build Machine"]
+        SRC["NEXUS Rust Source Code"]
+        CARGO["Cargo Release Build"]
+        RELEASE["target/release/nexus.exe"]
+
+        SRC --> CARGO
+        CARGO --> RELEASE
+    end
+
+    subgraph DIST["Windows Distribution Package"]
+        ZIP["NEXUS-0.1.0-windows-x64.zip"]
+        PACKAGE_EXE["nexus.exe"]
+        BAT["install.bat"]
+        PS["install.ps1"]
+
+        ZIP --> PACKAGE_EXE
+        ZIP --> BAT
+        ZIP --> PS
+    end
+
+    RELEASE --> ZIP
+
+    subgraph USER["End User's Windows Machine"]
+
+        subgraph INSTALL["Installation Process"]
+            RUN_BAT["User runs install.bat"]
+            RUN_PS["PowerShell installer"]
+            DEST["%LOCALAPPDATA%\\Programs\\NEXUS\\nexus.exe"]
+            PATH["User PATH environment variable"]
+
+            RUN_BAT --> RUN_PS
+            RUN_PS -->|"Copies executable"| DEST
+            RUN_PS -->|"Adds installation directory"| PATH
+        end
+
+        subgraph EXEC["Program Execution"]
+            TERMINAL["PowerShell / Command Prompt"]
+            CLI["NEXUS CLI Process"]
+            SOURCE["User's .nxs Source File"]
+            PIPE["Compiler Pipeline and Virtual Machine"]
+            OUTPUT["Program Output / Diagnostics"]
+
+            TERMINAL -->|"nexus run program.nxs"| CLI
+            SOURCE --> CLI
+            CLI --> PIPE
+            PIPE --> OUTPUT
+        end
+
+        subgraph REPORT["Compiler Reports"]
+            REPORT_DIR["program_reports/"]
+            LEX["program_lexer.txt"]
+            PAR["program_parser.txt"]
+            SEM["program_semantic.txt"]
+            IR["program_ir.txt"]
+            BC["program_bytecode.txt"]
+
+            REPORT_DIR --> LEX
+            REPORT_DIR --> PAR
+            REPORT_DIR --> SEM
+            REPORT_DIR --> IR
+            REPORT_DIR --> BC
+        end
+
+        PATH -.->|"Command lookup"| CLI
+        DEST -.->|"Installed executable"| CLI
+        PIPE -->|"Writes reports beside source file"| REPORT_DIR
+    end
+
+    PACKAGE_EXE -->|"Extracted by user"| RUN_BAT
+    BAT --> RUN_PS
+```
+
+### 3.5.3 Installation Sequence
+
+The Windows standalone installation follows this sequence:
+
+1. The user extracts the distribution package.
+2. The user launches `install.bat`.
+3. The batch file invokes `install.ps1`.
+4. The PowerShell script locates the distributed `nexus.exe`.
+5. The executable is copied into `%LOCALAPPDATA%\Programs\NEXUS`.
+6. The installation directory is added to the current user's PATH while preserving existing PATH entries.
+7. The installer verifies the installed executable by requesting its version.
+8. The user opens a new terminal and can invoke `nexus` from the command line.
+
+### 3.5.4 Runtime Deployment Sequence
+
+After installation, the user invokes NEXUS with a source-file path:
+
+```powershell
+nexus run program.nxs
+```
+
+The operating system locates `nexus.exe` through PATH and starts the compiler process. NEXUS reads the source file, executes the compilation pipeline, validates the generated bytecode, and runs it using the virtual machine.
+
+The compiler writes its diagnostic reports in a new diectory that is alongside the input source file. Program output and diagnostics are presented through the command-line interface.
+
+### 3.5.5 Deployment Characteristics
+
+- **Local execution:** Compilation and execution take place on the user's machine.
+- **Single-process deployment:** Compiler stages and the VM execute within one application process.
+- **No server dependency:** The compiler does not require a network connection or remote service to compile and execute programs.
+- **User-level installation:** The Windows installer installs without requiring administrator privileges.
+- **Command-line accessibility:** PATH configuration allows the executable to be invoked from different working directories.
+- **Source-file-based workflow:** Users provide `.nxs` files as command-line arguments.
+- **Diagnostic artifacts:** Reports are generated as text files in a new directory.
+
+The deployment architecture is intentionally simple because NEXUS is a standalone compiler and runtime rather than a distributed application.
 ---
 
 # 4. Software Design
@@ -1058,7 +1306,7 @@ For a variable read, `LoadSlot(slot)` pushes the value stored in the slot. For a
 
 ## 5.11 Report Generation
 
-The compiler driver creates five reports beside the source file:
+The compiler driver creates five reports insidea dedicated sibling directory named `<source-name>_reports`:
 
 | Report | Contents |
 |---|---|
@@ -1164,8 +1412,6 @@ Unit tests are located with the relevant Rust modules and cover:
 The project includes 25 NEXUS practice programs and a PowerShell runner that builds the compiler, executes each source file, extracts the program-output section, and compares it with its expected output.
 
 The most recent user-reported run produced **24 passing programs and 1 output mismatch**. The remaining mismatch is a floating-point display difference (`65.30000000000001` versus `65.3`) in the temperature-converter example. It is treated as a formatting/representation difference for this test set, not as evidence that the other 24 programs failed.
-
-This result is a reported test-run outcome, not a claim that the archive was re-executed in this environment. The current execution environment used for this document review did not have Cargo available, so a fresh `cargo test` run could not be performed here.
 
 ## 7.3 Validation Strategy
 

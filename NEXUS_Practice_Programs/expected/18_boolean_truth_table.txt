@@ -1,0 +1,9 @@
+P: true
+Q: false
+P AND Q: false
+P OR Q: true
+NOT P: false
+NOT Q: true
+P equals Q: false
+P differs from Q: true
+Combined condition: TRUE

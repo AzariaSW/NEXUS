@@ -1,0 +1,7 @@
+Initial: 100
+After += 50: 150
+After -= 20: 130
+After *= 2: 260
+After /= 5: 52
+After %= 7: 3
+Result is 3

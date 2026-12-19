@@ -592,7 +592,7 @@ print("Age: " + age);
 print("Height: " + height);
 print(active + " is active");
 print(age + " years old");
-```nexus
+```
 
 String concatenation works regardless of which operand is the string.
 
@@ -604,13 +604,13 @@ Examples:
 let total: int = 10 + 20;
 let average: float = 10.5 + 2.5;
 let remainder: int = 10 % 3;
-```nexus
+```
 
 Mixing integer and floating-point operands is not allowed:
 
 ```nexus
 let result: float = 10 + 2.5;
-```nexus
+```
 
 This expression is rejected because the operands have different types.
 
@@ -618,7 +618,7 @@ Other incompatible combinations remain invalid:
 
 ```nexus
 print(10 + true);
-```nexus
+```
 
 This expression is rejected because neither operand is a string and the operands have incompatible types.
 
@@ -655,9 +655,9 @@ Relational comparisons between strings or Boolean values are not supported.
 Logical operators accept Boolean operands only.
 
 | Operator | Required operands | Result |
-| -------- | ----------------- | ------ | -------------- | ------ |
+| -------- | ----------------- | ------ |
 | `&&`     | `bool`, `bool`    | `bool` |
-| `        |                   | `      | `bool`, `bool` | `bool` |
+| `||`     | `bool`, `bool`    | `bool` |
 | `!`      | `bool`            | `bool` |
 
 Examples:
@@ -816,6 +816,7 @@ The implemented expression variants are:
 | `Literal`    | Integer, float, Boolean, or string literal                    |
 | `Identifier` | Variable reference                                            |
 | `Unary`      | Unary negation or logical NOT                                 |
+| 'Increment'  | Prefix or postfix increment/decrement of an integer variable. |
 | `Binary`     | Binary arithmetic, comparison, equality, or logical operation |
 | `Grouping`   | Parenthesized expression                                      |
 
@@ -853,7 +854,7 @@ Implemented event categories include:
 - `ExpressionTyped`: An expression is assigned a semantic type.
 - `ErrorReported`: A semantic error is reported.
 
-These events provide a trace of semantic analysis and can support future compiler visualization.
+These events provide an ordered record of semantic-analysis activity. They are included in the semantic result and diagnostic report to preserve information about scope changes, declaration, identifier resolution, expression typing, and reported errors.
 
 ---
 
@@ -962,17 +963,17 @@ if (age >= 18 && active) {
 }
 
 while (count < 3) {
-    print("Count: " + count);
-    count = count + 1;
+    print("Count: " + count++);
 }
 
 {
-    let age: float = 20.5;
-    print("Inner age: " + age);
+    let Mother_age: int = 0;
+    Mother_age += age ;
+    print("Inner age: " + Mother_age);
 }
 
-print("Original age: " + age);
-```nexus
+print("Original age: " + --age);
+```
 
 This program demonstrates:
 

@@ -1,0 +1,3 @@
+Number: 6
+Factorial: 720
+Verification: correct

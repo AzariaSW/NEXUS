@@ -1,0 +1,7 @@
+Day 1 hours: 8
+Day 2 hours: 9
+Day 3 hours: 7
+Day 4 hours: 8
+Day 5 hours: 10
+Weekly hours: 42
+Overtime hours: 2

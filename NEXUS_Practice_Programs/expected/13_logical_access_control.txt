@@ -1,0 +1,8 @@
+Access control evaluation
+Account exists: true
+Password valid: true
+Account locked: false
+Access granted: true
+Can manage: false
+Can view: true
+Role: STANDARD USER

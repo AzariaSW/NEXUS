@@ -1,0 +1,7 @@
+GLOBAL value: 100
+OUTER BLOCK value: 50
+INNER BLOCK value: 25
+Outer label remains visible: OUTER BLOCK
+Back to outer value: 50
+Back to global value: 100
+Back to global label: GLOBAL

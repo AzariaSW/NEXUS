@@ -1,0 +1,6 @@
+COURSE REGISTRATION
+Academic eligibility: true
+Seats available: false
+Advisor approval: true
+Registration: NOT APPROVED
+Reason: No seats available

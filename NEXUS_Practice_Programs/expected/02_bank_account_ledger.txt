@@ -1,0 +1,9 @@
+ACCOUNT: Hana
+Opening balance: 2500
+After first deposit: 3250
+After second deposit: 3650
+After withdrawal: 2750
+Account level: STANDARD
+Service fee: 25
+Closing balance: 2725
+Account is active

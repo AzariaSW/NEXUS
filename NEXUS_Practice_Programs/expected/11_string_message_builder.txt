@@ -1,0 +1,3 @@
+Product: NEXUS Compiler | Version: 1.0 | Build: 27 | Memory: 12.5 MB
+Stable release: true
+Status: READY FOR TESTING

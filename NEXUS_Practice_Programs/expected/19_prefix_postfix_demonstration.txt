@@ -1,0 +1,11 @@
+Starting value: 5
+Postfix increment returns: 5
+Value after postfix increment: 6
+Prefix increment returns: 7
+Value after prefix increment: 7
+Postfix decrement returns: 7
+Value after postfix decrement: 6
+Prefix decrement returns: 5
+Value after prefix decrement: 5
+Combined expression result: 12
+Value after combined expression: 7

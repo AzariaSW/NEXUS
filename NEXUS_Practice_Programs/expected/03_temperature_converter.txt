@@ -1,0 +1,9 @@
+WEATHER REPORT
+Morning Celsius: 18.5
+Morning Fahrenheit: 65.3
+Noon Celsius: 27
+Noon Fahrenheit: 80.6
+Evening Celsius: 21.5
+Evening Fahrenheit: 70.7
+Noon condition: WARM
+Morning below freezing: false

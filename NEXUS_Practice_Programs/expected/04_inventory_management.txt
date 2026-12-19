@@ -1,0 +1,17 @@
+INVENTORY: USB Drive
+Three units sold
+Day 1 stock: 9
+Delivery received: 8
+Three units sold
+Day 2 stock: 14
+Three units sold
+Day 3 stock: 11
+Delivery received: 5
+Three units sold
+Day 4 stock: 13
+Three units sold
+Day 5 stock: 10
+Total sold: 15
+Total delivered: 13
+Final stock: 10
+Stock level acceptable

@@ -1,0 +1,6 @@
+a + b * c = 24
+(a + b) * c = 48
+a - b - c = 5
+a / b + c * 2 = 9
+-(a - b) = -8
+Grouped multiplication is larger

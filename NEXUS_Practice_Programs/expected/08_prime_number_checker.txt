@@ -1,0 +1,3 @@
+Number: 29
+Result: PRIME
+Divisors checked: 27

@@ -1,0 +1,8 @@
+SHOPPING RECEIPT
+Notebook x 2 = 240
+Pen x 5 = 75
+Folder x 1 = 45
+Subtotal: 360
+Discount: 30
+Total due: 330
+Payment category: SMALL PURCHASE

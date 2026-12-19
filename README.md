@@ -1,208 +1,334 @@
 # NEXUS
 
-NEXUS is a small, statically typed programming language and compiler implemented in Rust. It is designed to demonstrate the fundamental stages of compiler construction, from lexical analysis and parsing to intermediate-code optimization, bytecode generation, and execution on a custom virtual machine.
+NEXUS is a statically typed programming language and compiler implemented in Rust. It transforms `.nxs` source programs through lexical analysis, syntax analysis, semantic analysis, intermediate representation generation, optimization, bytecode generation, and execution on a custom virtual machine.
 
-NEXUS uses a multi-stage compilation pipeline and a stack-based virtual machine with slot-based variable storage.
+The project focuses on implementing a complete, modular compiler pipeline with explicit intermediate representations, validation checkpoints, diagnostic reporting, and a custom runtime.
 
-## Project Objectives
+## 1. Project Objectives
 
-- Design a simple and consistent programming language.
-- Implement a compiler using Rust.
-- Perform lexical and syntax analysis.
-- Construct and analyze an Abstract Syntax Tree (AST).
-- Implement symbol tables, lexical scopes, and semantic type checking.
-- Generate an intermediate representation using Three-Address Code (TAC).
-- Apply intermediate-code optimization techniques.
-- Generate and validate virtual-machine bytecode.
-- Execute compiled programs using a custom virtual machine.
-- Provide diagnostic reports for the different compilation stages.
+The main objectives of NEXUS are to:
 
-## Features and Implementation Status
+- Design a small, consistent, statically typed programming language.
+- Implement lexical and syntax analysis.
+- Construct and process an Abstract Syntax Tree (AST).
+- Implement semantic analysis, symbol management, and lexical scoping.
+- Generate Three-Address Code (TAC) as an intermediate representation.
+- Implement intermediate-code optimization techniques.
+- Design and generate bytecode for a custom virtual machine.
+- Validate intermediate code and bytecode before execution.
+- Execute programs using a stack-based virtual machine.
+- Provide meaningful diagnostics and reports for the compilation stages.
 
-| Component                   | Status      | Description                                                            |
-| --------------------------- | ----------- | ---------------------------------------------------------------------- |
-| Lexical analysis            | Implemented | Token recognition, comments, literals, and recoverable lexical errors. |
-| Syntax analysis             | Implemented | Recursive-descent parsing and AST construction.                        |
-| Semantic analysis           | Implemented | Symbol resolution, scope management, and type checking.                |
-| Intermediate representation | Implemented | TAC generation and IR validation.                                      |
-| Code optimization           | Implemented | Constant folding, constant propagation, and dead-code elimination.     |
-| Bytecode generation         | Implemented | Translation of optimized IR into VM instructions.                      |
-| Bytecode validation         | Implemented | Slot, jump, operand-stack, and type-consistency validation.            |
-| Virtual machine             | Implemented | Executes validated bytecode using a stack-based execution model.       |
-| CLI                         | Implemented | Source-file execution, help, version, and diagnostic reports.          |
+## 2. Implementation Status
 
-## Supported Language Features
+The following components are implemented:
 
-### Data Types
+| Component | Responsibility |
+|---|---|
+| Command-line interface | Accepts source-file arguments and provides help and version information. |
+| Lexical analysis | Converts source characters into tokens and reports lexical errors. |
+| Syntax analysis | Parses tokens and constructs an AST. |
+| Semantic analysis | Checks declarations, identifiers, scopes, and type compatibility. |
+| Symbol table | Maintains symbols and lexical scope information. |
+| Intermediate representation | Generates Three-Address Code from the validated AST. |
+| IR validation | Checks intermediate-code consistency before and after optimization. |
+| Code optimization | Performs constant folding, constant propagation, and dead-code elimination. |
+| Bytecode generation | Converts optimized IR into virtual-machine instructions. |
+| Bytecode validation | Checks bytecode structure, slot references, jump targets, and stack behavior. |
+| Virtual machine | Executes validated bytecode and collects program output. |
+| Diagnostic reports | Generates text reports for the compilation stages. |
+| Windows installation | Provides a PowerShell-based click-to-install process. |
 
-NEXUS currently supports four primitive data types:
+## 3. Supported Language Features
 
-- `int` — integer values.
-- `float` — floating-point values.
-- `bool` — Boolean values (`true` and `false`).
-- `string` — text values.
+### 3.1 Data Types
 
-### Statements
+NEXUS currently supports four primitive types:
 
-- Typed variable declarations.
-- Variable assignments, including compound assignments (`+=`, `-=`, `*=`, `/=`, `%=`).
-- Prefix and postfix integer increment/decrement as statements and expressions (`++x`, `x++`, `--x`, `x--`). Postfix returns the previous value; prefix returns the updated value.
+| Type | Description | Example |
+|---|---|---|
+| `int` | Integer values | `let age: int = 20;` |
+| `float` | Floating-point values | `let height: float = 1.75;` |
+| `bool` | Boolean values | `let active: bool = true;` |
+| `string` | Text values | `let name: string = "NEXUS";` |
 
-Example: `print(value++);` prints the value before incrementing, while `print(++value);` increments first and prints the updated value.
-- Print statements.
-- Conditional statements (`if` and optional `else`).
+Variables use explicit type declarations.
+
+### 3.2 Statements
+
+Supported statements include:
+
+- Typed variable declarations using `let`.
+- Variable assignments.
+- Compound assignments.
+- Prefix and postfix increment/decrement statements.
+- `print` statements.
+- Conditional statements using `if` and optional `else`.
 - `while` loops.
 - Blocks and nested blocks.
 
-### Expressions and Operators
+### 3.3 Expressions and Operators
 
-- Integer, floating-point, Boolean, and string literals.
-- Variable references.
-- Parenthesized expressions.
-- Prefix and postfix increment/decrement expressions (`++x`, `x++`, `--x`, `x--`); postfix returns the previous value and prefix returns the updated value.
-- Unary negation (`-`) and logical NOT (`!`).
-- Arithmetic operators: `+`, `-`, `*`, `/`, `%`.
-- Comparison operators: `<`, `>`, `<=`, `>=`.
-- Equality operators: `==`, `!=`.
-- Logical operators: `&&`, `||`.
+**Arithmetic operators**
 
-### String Concatenation
+`+`, `-`, `*`, `/`, `%`
 
-The `+` operator supports string concatenation. When either operand is a string, the other operand is converted to its textual representation.
+**Comparison operators**
 
-```nexus
-let age: int = 20;
-let price: float = 2.5;
-let active: bool = true;
+`<`, `>`, `<=`, `>=`
 
-print("Age: " + age);
-print("Price: " + price);
-print(active + " is active");
-```
+**Equality operators**
 
-This produces:
+`==`, `!=`
 
-```text
-Age: 20
-Price: 2.5
-true is active
-```
+**Logical operators**
 
-When neither operand is a string, arithmetic addition requires compatible numeric operands.
+`&&`, `||`, `!`
 
-### Lexical Features
+**Assignment operators**
 
-- Identifiers and keywords.
+`=`, `+=`, `-=`, `*=`, `/=`, `%=`
+
+**Increment and decrement**
+
+`++`, `--`
+
+The language supports prefix and postfix increment/decrement expressions. These operations are restricted to integer variables.
+
+### 3.4 Lexical Features
+
+- Identifiers and reserved keywords.
+- Integer and floating-point literals.
+- Boolean literals.
 - Single-quoted and double-quoted strings.
-- String escape sequences.
+- Supported string escape sequences.
 - Single-line comments (`//`).
 - Block comments (`/* ... */`).
 - Whitespace handling.
+- Source-position tracking.
 - Lexical error reporting and recovery.
 
-### Semantic Features
+### 3.5 Semantic Features
 
 - Variable declaration and duplicate-declaration checking.
 - Undeclared-variable detection.
-- Nested lexical scopes and variable shadowing.
-- Variable resolution.
-- Static type checking.
-- Operator and operand compatibility checking.
+- Nested lexical scopes.
+- Variable shadowing.
+- Identifier resolution.
+- Strict type checking.
+- Unary and binary operator validation.
 - Boolean condition validation for `if` and `while`.
-- Semantic error reporting with source locations.
+- Semantic error collection with source locations.
 
-**Operator constraints:** Increment and decrement currently update `int` variables only. Compound assignments follow the same type rules as their expanded assignment expressions.
+### 3.6 Type Compatibility
 
-## Compiler Architecture
+NEXUS uses strict type compatibility rules. It does not perform general implicit conversions between numeric types.
 
-NEXUS processes source programs through the following stages:
+For example, mixing an `int` and a `float` in an arithmetic expression is not allowed.
 
-1. **Lexical Analysis:** Converts source characters into tokens.
-2. **Syntax Analysis:** Parses tokens and constructs an AST.
-3. **Semantic Analysis:** Checks declarations, scopes, references, and types.
-4. **IR Generation:** Translates the AST into Three-Address Code.
-5. **IR Validation:** Checks the generated intermediate representation.
-6. **IR Optimization:** Applies constant folding, constant propagation, and dead-code elimination.
-7. **Post-optimization Validation:** Checks the optimized IR.
-8. **Bytecode Generation:** Translates optimized IR into VM instructions.
-9. **Bytecode Validation:** Checks bytecode structure, slot references, jump targets, and stack consistency.
-10. **VM Execution:** Executes the validated bytecode and produces program output.
+String concatenation is a special case: when either operand of `+` is a string, the other supported value is converted to its textual representation. The result is a string.
 
-The virtual machine uses a stack for intermediate operands and numbered slots for variables and temporary values.
+Increment and decrement operations apply only to integer variables.
 
-The detailed implementation is described in [Compiler Architecture](docs/COMPILER_ARCHITECTURE.md).
+## 4. Compiler Architecture
 
-## Technology Stack
+NEXUS uses a sequential compiler pipeline. Each stage processes a structured representation and passes its result to the next required stage.
 
-| Technology | Purpose                                      |
-| ---------- | -------------------------------------------- |
-| Rust       | Compiler and virtual-machine implementation  |
-| Cargo      | Building, testing, and dependency management |
-| Git        | Version control                              |
+```text
+Source File (.nxs)
+       |
+       v
+Lexical Analysis
+       |
+       v
+Syntax Analysis
+       |
+       v
+Semantic Analysis
+       |
+       v
+Intermediate Representation Generation
+       |
+       v
+IR Validation
+       |
+       v
+IR Optimization
+       |
+       v
+Optimized IR Validation
+       |
+       v
+Bytecode Generation
+       |
+       v
+Bytecode Validation
+       |
+       v
+Virtual Machine Execution
+       |
+       v
+Program Output
+```
 
-## Installation and Setup
+### 4.1 Intermediate Representation
 
-### Prerequisites
+The compiler generates Three-Address Code (TAC) as an intermediate representation.
 
-- Rust toolchain
-- Cargo
-- Git
+The IR represents operations using instructions such as moves, unary operations, binary operations, printing, labels, and conditional or unconditional jumps.
+
+### 4.2 Optimization
+
+The current optimizer implements three optimization techniques:
+
+- **Constant folding:** evaluates eligible constant expressions during compilation.
+- **Constant propagation:** substitutes known constant values where applicable.
+- **Dead-code elimination:** removes instructions identified as unnecessary.
+
+The optimizer repeats its passes until no further changes are produced. The resulting IR is validated again before bytecode generation.
+
+### 4.3 Bytecode and Virtual Machine
+
+The bytecode generator translates optimized IR into instructions for the NEXUS virtual machine.
+
+The VM uses:
+
+- An operand stack for intermediate expression evaluation.
+- Numbered storage slots for variables and temporary values.
+- An instruction pointer to track execution.
+- A defined opcode set for arithmetic, logic, memory access, printing, and control flow.
+
+The generated bytecode is validated before execution. The current compiler passes the bytecode directly to the VM in memory; it does not produce a persistent bytecode executable or binary file.
+
+## 5. Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Rust | Compiler, bytecode tools, and virtual-machine implementation. |
+| Cargo | Building, testing, and packaging the Rust project. |
+| Rust standard library | File operations, collections, formatting, and command-line argument handling. |
+| Git | Version control and development history. |
+| PowerShell | Windows installation and end-to-end test automation. |
+| Markdown and Mermaid | Technical documentation and architecture diagrams. |
+
+The core compiler does not require third-party Rust dependencies.
+
+## 6. Installation and Setup
+
+NEXUS can be built from source or installed using the provided Windows installer.
+
+### 6.1 Prerequisites for Building from Source
+
+- Rust toolchain.
+- Cargo.
+- Git.
 
 Install Rust using the [official Rust installation instructions](https://www.rust-lang.org/tools/install).
 
-### Clone the Repository
+### 6.2 Clone the Repository
 
 ```bash
 git clone <repository-url>
-cd nexus
+cd NEXUS
 ```
 
-### Build the Project
+### 6.3 Build the Project
 
 ```bash
 cargo build
 ```
 
-### Run the Tests
+For an optimized release build:
+
+```bash
+cargo build --release --locked
+```
+
+The release executable is generated at:
+
+```text
+target/release/nexus.exe
+```
+
+### 6.4 Run the Tests
 
 ```bash
 cargo test
 ```
 
-### Format the Code
+### 6.5 Install Using Cargo
+
+From the project root:
 
 ```bash
-cargo fmt
+cargo install --path . --locked
 ```
 
-## Using NEXUS
+Cargo installs the executable into its configured binary directory. Ensure that this directory is included in the user's `PATH`.
 
-NEXUS accepts a `.nxs` source file as a command-line argument.
+### 6.6 Windows Click-to-Install
 
-### 1. Create a Source File
+The project includes a Windows installer under the `installer/` directory.
 
-Create a file named `test.nxs` in the project directory.
+The standalone distribution is structured as follows:
 
-Example:
+```text
+NEXUS-Distribution/
+├── nexus.exe
+└── installer/
+    ├── install.bat
+    └── install.ps1
+```
+
+To install:
+
+1. Extract the distribution folder.
+2. Open the `installer` directory.
+3. Run `install.bat`.
+4. Follow the installer instructions.
+5. Open a new terminal after installation.
+
+The installer places NEXUS in the current user's local application programs directory and adds the installation directory to the user's `PATH`. Administrator privileges are not required.
+
+Verify the installation:
+
+```powershell
+nexus --version
+```
+
+Display available commands:
+
+```powershell
+nexus --help
+```
+
+## 7. Using NEXUS
+
+NEXUS accepts a `.nxs` source-file path as a command-line argument.
+
+### 7.1 Example Program
+
+Create a file named `program.nxs`:
 
 ```nexus
 // Variable declarations
 let age: int = 20;
 let height: float = 1.75;
 let active: bool = true;
-let message: string = "Hello NEXUS";
+let name: string = "NEXUS";
 
-// Arithmetic expressions
+// Expressions and assignments
 let nextAge: int = age + 1;
 age = nextAge;
-age += 1;
-age++;
 
-// String concatenation
-print(message + "!");
+// Compound assignment
+age += 1;
+
+// Output
+print("Hello, " + name);
 print("Age: " + age);
 print("Height: " + height);
-print(active + " is active");
+print(active);
 
 // Conditional statement
 if (age >= 18) {
@@ -212,109 +338,100 @@ if (age >= 18) {
 }
 
 // While loop
-while (age < 23) {
-    age = age + 1;
+let count: int = 0;
+
+while (count < 3) {
+    print(count);
+    count++;
 }
-
-print("Final age: " + age);
 ```
 
-### 2. Run the Compiler
+### 7.2 Run a Program
 
-From the project root, execute:
-
-```bash
-cargo run -- test.nxs
-```
-
-The `--` separates Cargo arguments from arguments passed to the NEXUS application.
-
-You can also provide an absolute or relative source-file path:
-
-```bash
-cargo run -- examples/test.nxs
-```
-
-### 3. Build and Run the Release Version
-
-Build an optimized executable:
-
-```bash
-cargo build --release
-```
-
-On Windows, run:
+Using the primary command:
 
 ```powershell
-.\target\release\nexus.exe test.nxs
+nexus run program.nxs
 ```
 
-### 4. Command-Line Options
+The compiler also supports a shorthand form:
 
-Display the available usage information:
-
-```bash
-cargo run -- --help
+```powershell
+nexus program.nxs
 ```
 
-Display the compiler version:
+Both commands compile and execute the specified source program.
 
-```bash
-cargo run -- --version
-```
+### 7.3 Command-Line Options
 
-## Generated Diagnostic Reports
+| Command | Description |
+|---|---|
+| `nexus run <file.nxs>` | Compile and execute a source file. |
+| `nexus <file.nxs>` | Shorthand for running a source file. |
+| `nexus --help` | Display command usage information. |
+| `nexus -h` | Short form of help. |
+| `nexus --version` | Display the compiler version. |
+| `nexus -V` | Short form of version. |
 
-For each source file, NEXUS generates five diagnostic reports in the same directory as the source file.
+## 8. Generated Diagnostic Reports
 
-For `test.nxs`, the generated reports are:
+For a source file named `program.nxs`, NEXUS generates five text reports in a directory named 'program_reports' which is alongside the source file:
 
-| Report              | Contents                                                                                           |
-| ------------------- | -------------------------------------------------------------------------------------------------- |
-| `test_lexer.txt`    | Recognized tokens and lexical errors.                                                              |
-| `test_parser.txt`   | Abstract Syntax Tree and syntax errors.                                                            |
-| `test_semantic.txt` | Symbol table, scopes, expression types, resolved references, semantic events, and semantic errors. |
-| `test_ir.txt`       | Generated intermediate representation, optimization results, and validation information.           |
-| `test_bytecode.txt` | Bytecode generation, validation, VM execution information, and program output.                     |
+| Report | Contents |
+|---|---|
+| `program_lexer.txt` | Recognized tokens, literal information, source positions, and lexical errors. |
+| `program_parser.txt` | AST structure and syntax diagnostics. |
+| `program_semantic.txt` | Symbol table, scopes, expression types, resolved references, semantic events, and semantic errors. |
+| `program_ir.txt` | Generated TAC, optimization information, and IR validation results. |
+| `program_bytecode.txt` | Bytecode instructions, slot information, validation results, and execution-related information. |
 
-These files are diagnostic reports intended to help inspect the compiler's internal stages. The bytecode report is a human-readable text report, not a separately serialized executable bytecode file.
+These reports are diagnostic artifacts intended to make the compiler's internal processing easier to inspect.
 
-## Error Handling
+The bytecode report is human-readable text. It is not a serialized bytecode file.
 
-NEXUS reports errors encountered during compilation and execution.
+## 9. Error Handling
 
-The compiler distinguishes between:
+NEXUS reports errors at multiple stages of compilation.
 
-- Lexical errors: invalid characters, malformed literals, and other tokenization problems.
-- Syntax errors: violations of the language grammar.
-- Semantic errors: invalid declarations, unresolved variables, and incompatible types.
-- IR and bytecode validation errors: invalid intermediate or bytecode representations.
-- Runtime errors: errors encountered during virtual-machine execution.
+| Error category | Examples |
+|---|---|
+| Lexical errors | Unexpected characters, invalid escape sequences, unterminated strings, malformed numeric literals, and unterminated block comments. |
+| Syntax errors | Missing delimiters, unexpected tokens, and malformed statements. |
+| Semantic errors | Duplicate declarations, undeclared identifiers, type mismatches, and invalid operations. |
+| IR errors | Invalid or inconsistent intermediate instructions. |
+| Bytecode errors | Invalid slot references, jump targets, operand types, or stack behavior. |
+| Runtime errors | Execution-time failures such as division by zero or invalid runtime operations. |
 
-When an earlier compilation stage fails, later stages that depend on it are skipped.
+Where possible, diagnostics retain source-location information so that errors can be related to the original program.
 
-The command-line application returns a failure exit code when compilation or execution fails.
+The compiler uses validation checkpoints to prevent invalid intermediate representations or bytecode from reaching later stages.
 
-## Project Documentation
+## 10. Project Documentation
 
-| Document                                               | Description                                                                                               |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| [Language Reference](docs/LANGUAGE_REFERENCE.md)       | Language syntax, grammar, tokens, data types, operators, precedence, and semantic rules.                  |
-| [Compiler Architecture](docs/COMPILER_ARCHITECTURE.md) | Compiler pipeline, AST, semantic analysis, IR, optimizations, bytecode, and virtual-machine architecture. |
+The project includes the following technical documents:
 
-## Project Limitations
+| Document | Description |
+|---|---|
+| [Language Reference](docs/LANGUAGE_REFERENCE.md) | Language syntax, grammar, tokens, types, operators, precedence, and semantic rules. |
+| [Compiler Architecture](docs/COMPILER_ARCHITECTURE.md) | Requirements, architecture, compiler components, design decisions, algorithms, quality attributes, and testing strategy. |
 
-NEXUS is intentionally limited in scope. The following features are not currently implemented:
+## 11. Current Limitations
 
-- Functions and function calls.
+NEXUS is a deliberately small language and compiler. The following features are not currently implemented:
+
+- General-purpose functions and function calls.
+- Function parameters and return values.
 - Arrays and collections.
-- User-defined data types.
-- User input facilities.
+- User-defined types and structures.
+- Modules and import mechanisms.
+- Interactive input statements.
 - A standard library.
+- File and network operations from NEXUS programs.
+- Native machine-code generation.
 - Persistent bytecode serialization and loading.
-- A debugger or language-server integration.
+- A debugger and language-server protocol implementation.
 
-The compiler currently executes generated bytecode directly in memory through its virtual machine.
+These are possible future language or compiler extensions, not features of the current implementation.
 
 ---
 

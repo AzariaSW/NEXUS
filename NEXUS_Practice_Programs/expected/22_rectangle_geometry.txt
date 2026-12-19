@@ -1,0 +1,9 @@
+RECTANGLE REPORT
+Width: 8
+Height: 5
+Area: 40
+Perimeter: 26
+Width-height difference: 3
+Negative difference: -3
+Shape: RECTANGLE
+Area category: LARGE

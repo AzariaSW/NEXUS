@@ -1,0 +1,8 @@
+PLAYER: Player One
+Collected first bonus: 100
+Collected second bonus: 350
+Lives remaining: 2
+Current level: 2
+Level completion bonus: 450
+Status: QUALIFIED FOR NEXT ROUND
+Final score: 450

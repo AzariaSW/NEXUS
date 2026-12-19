@@ -1,3 +1,14 @@
-/target
-*.txt
+/target/
+
+*_lexer.txt
+*_parser.txt
+*_semantic.txt
+*_ir.txt
+*_bytecode.txt
+
 /nexus.exe
+
+*.log
+*.tmp
+
+/dist/

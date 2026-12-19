@@ -1,0 +1,3 @@
+Programs: 25
+Source files: 25
+Expected-output files: 25

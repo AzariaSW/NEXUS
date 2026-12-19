@@ -1,0 +1,6 @@
+MEASUREMENT SUMMARY
+Total: 42
+Average: 14
+Minimum: 12.5
+Maximum: 15
+Average category: HIGH

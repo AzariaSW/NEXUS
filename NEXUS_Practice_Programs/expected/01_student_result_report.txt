@@ -1,0 +1,10 @@
+STUDENT RESULT
+Name: Mikael
+Course: Compiler Design
+Quiz: 18
+Assignment: 17
+Midterm: 24
+Final: 32
+Total: 91
+Grade: A
+Status: PASS
