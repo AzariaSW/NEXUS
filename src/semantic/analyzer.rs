@@ -8,10 +8,6 @@ use super::scope::Scope;
 use super::symbol_table::{DeclareError, Symbol, SymbolId, SymbolTable};
 use super::types::{SemanticType, TypeError};
 
-// ============================================================
-// SEMANTIC RESULT
-// ============================================================
-
 /// Contains the complete output of semantic analysis.
 #[derive(Debug, Clone)]
 pub struct SemanticResult {
@@ -23,10 +19,6 @@ pub struct SemanticResult {
     pub events: Vec<SemanticEvent>,
     pub errors: Vec<SemanticError>,
 }
-
-// ============================================================
-// ANALYZER
-// ============================================================
 
 pub struct Analyzer {
     symbol_table: SymbolTable,
@@ -50,9 +42,6 @@ impl Analyzer {
     }
 
     /// Analyzes a parsed program.
-    ///
-    /// Currently supports top-level variable declarations.
-    /// Other statement types will be added in subsequent steps.
     pub fn analyze(mut self, program: &Program) -> SemanticResult {
         for statement in &program.statements {
             self.analyze_statement(statement);
@@ -69,10 +58,6 @@ impl Analyzer {
         }
     }
 
-    // --------------------------------------------------------
-    // STATEMENT ANALYSIS
-    // --------------------------------------------------------
-
     fn analyze_statement(&mut self, statement: &Stmt) {
         match &statement.kind {
             StmtKind::VariableDeclaration {
@@ -88,8 +73,6 @@ impl Analyzer {
             }
 
             StmtKind::Print { expression } => {
-                // print accepts all four semantic types.
-                // We still analyze its expression for errors.
                 self.infer_expression(expression);
             }
 
@@ -119,9 +102,6 @@ impl Analyzer {
     }
 
     fn analyze_assignment(&mut self, statement: &Stmt, name: &str, value: &Expr) {
-        // Analyze the right-hand side first.
-        // This allows us to detect errors there even if
-        // the assignment target is undeclared.
         let value_type = self.infer_expression(value);
 
         let resolved = self
@@ -202,10 +182,6 @@ impl Analyzer {
         self.symbol_table.exit_scope();
     }
 
-    // --------------------------------------------------------
-    // VARIABLE DECLARATIONS
-    // --------------------------------------------------------
-
     fn analyze_variable_declaration(
         &mut self,
         statement: &Stmt,
@@ -214,10 +190,6 @@ impl Analyzer {
         initializer: &Expr,
     ) {
         let expected = SemanticType::from_declared_type(declared_type);
-
-        // Analyze the initializer BEFORE declaring the variable.
-        // This prevents a variable from referencing itself during
-        // initialization unless an outer declaration exists.
         let actual = self.infer_expression(initializer);
 
         if let Some(actual_type) = actual {
@@ -233,9 +205,6 @@ impl Analyzer {
             }
         }
 
-        // Even if the initializer has a type error, register the
-        // variable using its declared type. This prevents unnecessary
-        // "undeclared variable" errors in later statements.
         match self
             .symbol_table
             .declare(name.to_string(), expected, statement.span.clone())
@@ -261,10 +230,6 @@ impl Analyzer {
             }
         }
     }
-
-    // --------------------------------------------------------
-    // EXPRESSION TYPE INFERENCE
-    // --------------------------------------------------------
 
     fn infer_expression(&mut self, expression: &Expr) -> Option<SemanticType> {
         let result = match &expression.kind {
@@ -338,9 +303,7 @@ impl Analyzer {
                 operator,
                 right,
             } => {
-                // Analyze BOTH operands independently.
-                // One failing operand must not prevent analysis
-                // of the other operand.
+
                 let left_type = self.infer_expression(left);
                 let right_type = self.infer_expression(right);
 
@@ -371,8 +334,6 @@ impl Analyzer {
                         }
                     }
 
-                    // At least one operand failed.
-                    // Avoid generating another misleading type error.
                     _ => None,
                 }
             }
@@ -390,13 +351,7 @@ impl Analyzer {
         result
     }
 
-    // --------------------------------------------------------
-    // NAME RESOLUTION
-    // --------------------------------------------------------
-
     fn resolve_identifier(&mut self, name: &str, expression: &Expr) -> Option<SemanticType> {
-        // Copy the required information so we can safely mutate
-        // the analyzer after looking up the symbol.
         let resolved = self
             .symbol_table
             .resolve(name)
@@ -428,10 +383,6 @@ impl Analyzer {
             }
         }
     }
-
-    // --------------------------------------------------------
-    // ERROR REPORTING
-    // --------------------------------------------------------
 
     fn report_error(
         &mut self,
@@ -536,8 +487,7 @@ mod tests {
                 actual: SemanticType::Float,
             }
         ));
-
-        // The variable is still registered for later analysis.
+        
         assert_eq!(result.symbols.len(), 1);
     }
 

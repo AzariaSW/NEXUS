@@ -56,8 +56,6 @@ impl BytecodeProgram {
     }
 
     /// Retrieves slot metadata by its identifier.
-    ///
-    /// The ID check protects against inconsistent public slot data.
     pub fn get_slot(&self, slot_id: SlotId) -> Option<&Slot> {
         self.slots
             .get(slot_id.0 as usize)
@@ -95,14 +93,12 @@ mod tests {
 
         let mut program = BytecodeProgram::default();
 
-        // Slot 0 is occupied by a variable.
         program.slots.push(Slot {
             id: SlotId(0),
             kind: SlotKind::Variable(SymbolId(0)),
             ty: SemanticType::Int,
         });
 
-        // Slot 1 is occupied by the temporary.
         program.slots.push(Slot {
             id: slot_id,
             kind: SlotKind::Temporary(temp),
@@ -163,7 +159,6 @@ mod tests {
             ty: SemanticType::Bool,
         });
 
-        // Vector position is 0, but the stored slot ID is 5.
         assert_eq!(program.get_slot(SlotId(0)), None);
     }
 }

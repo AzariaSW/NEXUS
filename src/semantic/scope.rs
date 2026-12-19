@@ -25,8 +25,7 @@ impl Scope {
         }
     }
 
-    /// Adds a symbol to this scope.
-    /// Returns false if the name already exists here.
+    /// Adds a symbol to this scope and returns false if the name already exists here.
     pub fn insert_symbol(&mut self, name: String, symbol_id: SymbolId) -> bool {
         if self.symbols.contains_key(&name) {
             return false;

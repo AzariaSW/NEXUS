@@ -9,7 +9,6 @@ use super::operand::TempId;
 #[derive(Debug, Clone, Default)]
 pub struct IrProgram {
     pub instructions: Vec<IrInstruction>,
-
     pub temporary_types: HashMap<TempId, SemanticType>,
 }
 

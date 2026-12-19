@@ -316,7 +316,6 @@ impl Scanner {
             }
         }
 
-        // Check whether this is a floating-point number.
         let is_float =
             self.peek() == Some('.') && self.peek_next().map(Self::is_digit).unwrap_or(false);
 
@@ -477,7 +476,6 @@ impl Scanner {
             if ch == '\\' {
                 self.advance();
 
-                // Do not recover across a newline.
                 if self.peek() == Some('\n') {
                     return;
                 }
@@ -619,26 +617,22 @@ mod tests {
         assert!(result.errors.is_empty());
         let tokens = result.tokens;
 
-        // Newline escape
         assert_eq!(tokens[0].lexeme, r#""Hello\nWorld""#);
         assert_eq!(
             tokens[0].literal,
             Some(Literal::String("Hello\nWorld".to_string()))
         );
 
-        // Escaped single quote
         assert_eq!(
             tokens[1].literal,
             Some(Literal::String("It's NEXUS".to_string()))
         );
 
-        // Escaped double quotes
         assert_eq!(
             tokens[2].literal,
             Some(Literal::String("He said \"Hi\"".to_string()))
         );
 
-        // Escaped backslash
         assert_eq!(
             tokens[3].literal,
             Some(Literal::String("C:\\NEXUS".to_string()))
@@ -676,13 +670,10 @@ mod tests {
         let mut scanner = Scanner::new(source);
         let result = scanner.scan_tokens();
 
-        // Exactly one lexical error
         assert_eq!(result.errors.len(), 1);
 
-        // The scanner continues after encountering @
         assert_eq!(result.errors[0].line, 2);
 
-        // The final declaration is still recognized
         assert!(result.tokens.iter().any(|token| { token.lexeme == "z" }));
 
         assert_eq!(result.tokens.last().unwrap().kind, TokenKind::Eof);
@@ -708,7 +699,6 @@ mod tests {
 
         assert_eq!(result.errors.len(), 1);
 
-        // The declaration after the invalid string must still be scanned.
         assert!(result.tokens.iter().any(|token| token.lexeme == "let"));
         assert!(result.tokens.iter().any(|token| token.lexeme == "x"));
         assert!(result.tokens.iter().any(|token| token.lexeme == "10"));
@@ -726,7 +716,6 @@ mod tests {
         assert_eq!(result.errors[0].line, 1);
         assert_eq!(result.errors[1].line, 2);
 
-        // Scanner should continue after both errors.
         assert!(result.tokens.iter().any(|token| token.lexeme == "z"));
         assert!(result.tokens.iter().any(|token| token.lexeme == "30"));
 

@@ -1,16 +1,8 @@
 use crate::lexer::token::Literal;
 
-// ============================================================
-// NODE IDENTIFICATION
-// ============================================================
-
 /// Unique identifier assigned to each AST node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct NodeId(pub u32);
-
-// ============================================================
-// SOURCE LOCATION
-// ============================================================
 
 /// Represents a position in the source code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,10 +24,6 @@ impl Span {
     }
 }
 
-// ============================================================
-// TYPES
-// ============================================================
-
 /// Types supported by the NEXUS language.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Type {
@@ -44,10 +32,6 @@ pub enum Type {
     Bool,
     String,
 }
-
-// ============================================================
-// OPERATORS
-// ============================================================
 
 /// Unary operators.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,10 +69,6 @@ pub enum BinaryOp {
     And,
     Or,
 }
-
-// ============================================================
-// EXPRESSIONS
-// ============================================================
 
 /// An expression in the NEXUS language.
 #[derive(Debug, Clone, PartialEq)]
@@ -130,10 +110,6 @@ pub enum ExprKind {
     /// Parenthesized expression: (x + y).
     Grouping(Box<Expr>),
 }
-
-// ============================================================
-// STATEMENTS
-// ============================================================
 
 /// A statement in the NEXUS language.
 #[derive(Debug, Clone, PartialEq)]

@@ -11,7 +11,6 @@ use super::super::program::IrProgram;
 pub fn eliminate_dead_code(program: &mut IrProgram) -> usize {
     let mut use_counts: HashMap<TempId, usize> = HashMap::new();
 
-    // First, count every temporary use in the program.
     for instruction in &program.instructions {
         for temp in temporary_uses(&instruction.kind) {
             *use_counts.entry(temp).or_insert(0) += 1;
@@ -32,7 +31,6 @@ pub fn eliminate_dead_code(program: &mut IrProgram) -> usize {
                 .unwrap_or(false);
 
             if is_dead {
-                // Removing this instruction also removes its operand uses.
                 for temp in temporary_uses(&instruction.kind) {
                     if let Some(count) = use_counts.get_mut(&temp) {
                         *count -= 1;
@@ -67,8 +65,6 @@ fn temporary_definition(instruction: &IrInstruction) -> Option<TempId> {
         InstructionKind::Unary { destination, .. }
         | InstructionKind::Binary { destination, .. } => Some(*destination),
 
-        // Variable assignments and instructions without a temporary
-        // destination are never removed by this pass.
         _ => None,
     }
 }
@@ -193,10 +189,8 @@ mod tests {
     fn removes_cascading_dead_calculations() {
         let mut program = IrProgram::default();
 
-        // t0 = 10
         program.instructions.push(move_constant(TempId(0), 10));
 
-        // t1 = t0 + 5
         program.instructions.push(IrInstruction {
             kind: InstructionKind::Binary {
                 destination: TempId(1),
@@ -215,10 +209,8 @@ mod tests {
     fn preserves_temporary_used_by_print() {
         let mut program = IrProgram::default();
 
-        // t0 = 10
         program.instructions.push(move_constant(TempId(0), 10));
 
-        // print t0
         program.instructions.push(IrInstruction {
             kind: InstructionKind::Print {
                 value: Operand::Temporary(TempId(0)),

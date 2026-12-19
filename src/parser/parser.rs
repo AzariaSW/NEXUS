@@ -14,7 +14,6 @@ pub struct Parser {
 
 impl Parser {
     pub fn new(mut tokens: Vec<Token>) -> Self {
-        // Ensure that the parser always has an EOF token.
         if tokens.last().map(|token| &token.kind) != Some(&TokenKind::Eof) {
             let (line, column) = tokens
                 .last()
@@ -104,7 +103,6 @@ impl Parser {
         while !self.is_at_end() {
             let statement_start = self.current;
 
-            // A closing brace is only valid inside a block.
             if self.check(&TokenKind::RightBrace) {
                 self.report_error(
                     "Unexpected '}' outside a block.".to_string(),
@@ -146,7 +144,6 @@ impl Parser {
             return self.parse_while_statement();
         }
 
-        // Prefix increment/decrement are statements too: ++counter; / --counter;
         if self.matches(&[TokenKind::PlusPlus, TokenKind::MinusMinus]) {
             let operator = self.previous()?.clone();
             return self.parse_prefix_increment_statement(operator);
@@ -175,7 +172,6 @@ impl Parser {
 
     // Skips invalid tokens until a safe statement boundary is found.
     fn synchronize(&mut self, statement_start: usize) {
-        // Guarantee progress if the failed parser consumed nothing.
         if self.current == statement_start
             && !self.is_at_end()
             && !self.check(&TokenKind::RightBrace)
@@ -189,18 +185,14 @@ impl Parser {
                 return;
             }
 
-            // A semicolon marks the end of a statement.
             if self.check(&TokenKind::Semicolon) {
                 self.advance();
                 return;
             }
-
-            // Preserve the closing brace for the block parser.
             if self.check(&TokenKind::RightBrace) {
                 return;
             }
 
-            // These tokens can begin another statement.
             if self.check(&TokenKind::Let)
                 || self.check(&TokenKind::If)
                 || self.check(&TokenKind::While)
@@ -272,25 +264,19 @@ impl Parser {
     fn parse_variable_declaration(&mut self) -> Option<Stmt> {
         let start = self.previous()?.clone();
 
-        // let IDENTIFIER
         let name = self.consume(
             TokenKind::Identifier,
             "Expected a variable name after 'let'.",
         )?;
 
-        // :
         self.consume(TokenKind::Colon, "Expected ':' after the variable name.")?;
 
-        // type
         let var_type = self.parse_type()?;
 
-        // =
         self.consume(TokenKind::Assign, "Expected '=' after the variable type.")?;
 
-        // initializer expression
         let initializer = self.parse_expression()?;
 
-        // ;
         let end = self.consume(
             TokenKind::Semicolon,
             "Expected ';' after variable declaration.",
@@ -728,7 +714,6 @@ impl Parser {
     }
 
     fn parse_block(&mut self) -> Option<Stmt> {
-        // The opening brace was already consumed.
         let start = self.previous()?.clone();
 
         let mut statements = Vec::new();
@@ -743,9 +728,6 @@ impl Parser {
             }
         }
 
-        // Consume the closing brace.
-        // If it is missing, report the error but preserve
-        // the statements successfully parsed inside the block.
         let end = match self.consume(TokenKind::RightBrace, "Expected '}' after block.") {
             Some(token) => token,
             None => self.peek().clone(),
@@ -764,21 +746,16 @@ impl Parser {
     fn parse_if_statement(&mut self) -> Option<Stmt> {
         let start = self.previous()?.clone();
 
-        // Consume '('
         self.consume(TokenKind::LeftParen, "Expected '(' after 'if'.")?;
 
-        // Parse condition
         let condition = self.parse_expression()?;
 
-        // Consume ')'
         self.consume(TokenKind::RightParen, "Expected ')' after if condition.")?;
 
-        // Parse then block
         self.consume(TokenKind::LeftBrace, "Expected '{' before if body.")?;
 
         let then_branch = Box::new(self.parse_block()?);
 
-        // Parse optional else block
         let else_branch = if self.matches(&[TokenKind::Else]) {
             self.consume(TokenKind::LeftBrace, "Expected '{' before else body.")?;
 
@@ -787,7 +764,6 @@ impl Parser {
             None
         };
 
-        // Determine the end of the entire if statement.
         let end = else_branch
             .as_ref()
             .map(|branch| branch.span.end)
@@ -817,19 +793,14 @@ impl Parser {
     fn parse_while_statement(&mut self) -> Option<Stmt> {
         let start = self.previous()?.clone();
 
-        // Consume '('
         self.consume(TokenKind::LeftParen, "Expected '(' after 'while'.")?;
 
-        // Parse condition
         let condition = self.parse_expression()?;
 
-        // Consume ')'
         self.consume(TokenKind::RightParen, "Expected ')' after while condition.")?;
 
-        // Consume '{'
         self.consume(TokenKind::LeftBrace, "Expected '{' before while body.")?;
 
-        // Parse loop body
         let body = Box::new(self.parse_block()?);
 
         let span = Span::new(

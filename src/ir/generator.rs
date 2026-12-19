@@ -80,10 +80,8 @@ impl<'a> IrGenerator<'a> {
     fn generate_statement_inner(&mut self, statement: &Stmt) -> Result<(), IrError> {
         match &statement.kind {
             StmtKind::VariableDeclaration { initializer, .. } => {
-                // Generate the initializer first.
                 let source = self.generate_expression(initializer)?;
 
-                // Find the SymbolId assigned to this declaration.
                 let symbol_id = self
                     .semantic
                     .declared_symbols
@@ -108,10 +106,8 @@ impl<'a> IrGenerator<'a> {
             }
 
             StmtKind::Assignment { value, .. } => {
-                // Generate the right-hand side first.
                 let source = self.generate_expression(value)?;
 
-                // Resolve the variable being assigned.
                 let symbol_id = self
                     .semantic
                     .resolved_symbols
@@ -145,7 +141,6 @@ impl<'a> IrGenerator<'a> {
                 );
             }
 
-            // We'll implement these when we introduce control-flow IR.
             StmtKind::If {
                 condition,
                 then_branch,
@@ -156,7 +151,6 @@ impl<'a> IrGenerator<'a> {
                 let else_label = self.create_label(statement)?;
                 let end_label = self.create_label(statement)?;
 
-                // If the condition is false, skip the then branch.
                 self.emit(
                     statement.id,
                     statement.span,
@@ -169,7 +163,6 @@ impl<'a> IrGenerator<'a> {
                 self.generate_statement(then_branch)?;
 
                 if let Some(else_branch) = else_branch {
-                    // Skip the else branch after executing the then branch.
                     self.emit(
                         statement.id,
                         statement.span,
@@ -190,7 +183,6 @@ impl<'a> IrGenerator<'a> {
                         InstructionKind::Label(end_label),
                     );
                 } else {
-                    // No else branch: false condition jumps directly to the end.
                     self.emit(
                         statement.id,
                         statement.span,
@@ -203,14 +195,12 @@ impl<'a> IrGenerator<'a> {
                 let start_label = self.create_label(statement)?;
                 let end_label = self.create_label(statement)?;
 
-                // Mark the beginning of the loop.
                 self.emit(
                     statement.id,
                     statement.span,
                     InstructionKind::Label(start_label),
                 );
 
-                // Re-evaluate the condition on every iteration.
                 let condition = self.generate_expression(condition)?;
 
                 self.emit(
@@ -224,7 +214,6 @@ impl<'a> IrGenerator<'a> {
 
                 self.generate_statement(body)?;
 
-                // Return to the beginning of the loop.
                 self.emit(
                     statement.id,
                     statement.span,
@@ -252,8 +241,7 @@ impl<'a> IrGenerator<'a> {
 
     /// Generates IR for one expression.
     ///
-    /// If generation fails, instructions and temporaries produced
-    /// during this expression are rolled back.
+    /// If generation fails, instructions and temporaries produced, during this expression are rolled back.
     pub fn generate_expression(&mut self, expression: &Expr) -> Result<Operand, IrError> {
         let instruction_count = self.program.instructions.len();
         let previous_temp_id = self.next_temp_id;
@@ -316,7 +304,6 @@ impl<'a> IrGenerator<'a> {
                         )
                     })?;
 
-                // Preserve the old value for postfix expressions.
                 let previous = self.create_temporary(expression)?;
                 self.emit(
                     expression.id,
@@ -498,7 +485,6 @@ mod tests {
 
     #[test]
     fn test_binary_expression_respects_precedence() {
-        // Represents: 2 + 3 * 4
         let expression = Expr {
             id: NodeId(4),
             span: test_span(),
@@ -528,7 +514,6 @@ mod tests {
 
         assert_eq!(generator.program.instructions.len(), 2);
 
-        // Multiplication must be generated before addition.
         assert!(matches!(
             generator.program.instructions[0].kind,
             InstructionKind::Binary {
@@ -560,8 +545,6 @@ mod tests {
 
     #[test]
     fn test_failed_expression_rolls_back_generated_instructions() {
-        // The inner multiplication has a type, but the outer
-        // addition intentionally has no semantic type.
         let expression = Expr {
             id: NodeId(4),
             span: test_span(),
@@ -718,7 +701,6 @@ mod tests {
 
         assert_eq!(result.errors.len(), 1);
 
-        // Only the valid print instruction should remain.
         assert_eq!(result.program.instructions.len(), 1);
 
         assert!(matches!(

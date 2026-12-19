@@ -1,10 +1,6 @@
 use crate::lexer::token::Literal;
 use crate::parser::ast::{BinaryOp, Type as DeclaredType, UnaryOp};
 
-// ============================================================
-// SEMANTIC TYPES
-// ============================================================
-
 /// Represents the types understood by semantic analysis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SemanticType {
@@ -63,8 +59,6 @@ impl SemanticType {
         match operator {
             // Arithmetic
             Add => {
-                // If either operand is a string, addition means concatenation.
-                // The other operand is converted to its textual representation at runtime.
                 if self == Self::String || right == Self::String {
                     Ok(Self::String)
                 } else if self == right && self.is_numeric() {
@@ -144,15 +138,10 @@ impl SemanticType {
     }
 }
 
-// ============================================================
-// TYPE ERRORS
-// ============================================================
-
 /// Describes why an operation has incompatible types.
 ///
 /// These are internal type-checking errors.
-/// The semantic analyzer will later convert them into
-/// user-facing semantic diagnostics with source locations.
+/// The semantic analyzer will later convert them into user-facing semantic diagnostics with source locations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TypeError {
     InvalidUnary {

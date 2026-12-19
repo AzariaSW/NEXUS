@@ -11,10 +11,6 @@ use super::error::BytecodeError;
 use super::instruction::{BytecodeInstruction, BytecodeSource, InstructionIndex, Opcode};
 use super::program::{BytecodeProgram, Slot, SlotId, SlotKind};
 
-/// Result of translating IR into bytecode.
-///
-/// `program` is None if any generation errors occurred.
-/// This prevents incomplete bytecode from being executed.
 #[derive(Debug, Clone)]
 pub struct BytecodeGenerationResult {
     pub program: Option<BytecodeProgram>,
@@ -30,11 +26,7 @@ struct PendingJump {
 pub struct BytecodeGenerator {
     program: BytecodeProgram,
     errors: Vec<BytecodeError>,
-
-    /// Maps IR labels to bytecode instruction positions.
     labels: HashMap<LabelId, InstructionIndex>,
-
-    /// Jumps whose targets must be resolved after generation.
     pending_jumps: Vec<PendingJump>,
 }
 
@@ -74,10 +66,6 @@ impl BytecodeGenerator {
         }
     }
 
-    /// Assigns deterministic slots to variables and TAC temporaries.
-    ///
-    /// Variables are allocated in SymbolId order.
-    /// Temporaries are allocated in TempId order.
     fn allocate_slots(&mut self, ir: &IrProgram, semantic: &SemanticResult) {
         let mut symbols = semantic.symbols.iter().collect::<Vec<_>>();
         symbols.sort_by_key(|symbol| symbol.id.0);
@@ -540,7 +528,6 @@ impl BytecodeGenerator {
         }
     }
 
-    /// Resolves forward and backward jumps after all labels are known.
     fn resolve_jumps(&mut self) {
         for pending in &self.pending_jumps {
             let Some(target) = self.labels.get(&pending.label_id).copied() else {

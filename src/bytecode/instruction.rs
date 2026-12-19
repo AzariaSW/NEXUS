@@ -9,7 +9,6 @@ use super::program::SlotId;
 pub struct InstructionIndex(pub usize);
 
 /// Connects a bytecode instruction to the IR and AST instructions
-/// from which it originated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BytecodeSource {
     /// Position of the originating instruction in the IR program.

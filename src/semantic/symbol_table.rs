@@ -43,7 +43,6 @@ impl SymbolTable {
         }
     }
 
-    /// Returns the current scope ID.
     pub fn current_scope_id(&self) -> ScopeId {
         self.current_scope
     }
@@ -64,8 +63,6 @@ impl SymbolTable {
         new_id
     }
 
-    /// Exits the current scope.
-    /// Returns false if already at the global scope.
     pub fn exit_scope(&mut self) -> bool {
         let current = &self.scopes[self.current_scope.0 as usize];
 
@@ -111,8 +108,7 @@ impl SymbolTable {
         Ok(symbol_id)
     }
 
-    /// Resolves a variable by searching the current scope
-    /// and then walking through its parent scopes.
+    /// Resolves a variable by searching the current scope and then walking through its parent scopes.
     pub fn resolve(&self, name: &str) -> Option<&Symbol> {
         let mut scope_id = Some(self.current_scope);
 
@@ -129,17 +125,14 @@ impl SymbolTable {
         None
     }
 
-    /// Retrieves a symbol by its ID.
     pub fn get_symbol(&self, id: SymbolId) -> Option<&Symbol> {
         self.symbols.get(id.0 as usize)
     }
 
-    /// Provides access to all recorded symbols.
     pub fn symbols(&self) -> &[Symbol] {
         &self.symbols
     }
 
-    /// Provides access to all recorded scopes.
     pub fn scopes(&self) -> &[Scope] {
         &self.scopes
     }

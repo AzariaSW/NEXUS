@@ -6,8 +6,7 @@ use super::super::instruction::InstructionKind;
 use super::super::operand::{Operand, Place, TempId};
 use super::super::program::IrProgram;
 
-/// Replaces temporary operands with constants when their values
-/// are known within the current basic block.
+/// Replaces temporary operands with constants when their values are known within the current basic block.
 ///
 /// Constant values are tracked only between control-flow boundaries.
 /// Returns the number of operands successfully replaced.
@@ -17,7 +16,6 @@ pub fn propagate_constants(program: &mut IrProgram) -> usize {
 
     for instruction in &mut program.instructions {
         match &mut instruction.kind {
-            // A label starts a new basic block.
             InstructionKind::Label(_) => {
                 known_constants.clear();
             }
@@ -28,7 +26,6 @@ pub fn propagate_constants(program: &mut IrProgram) -> usize {
             } => {
                 propagate_operand(source, &known_constants, &mut propagated_count);
 
-                // Remember a temporary's value only when it is constant.
                 if let Place::Temporary(temp) = destination {
                     match source {
                         Operand::Constant(value) => {
@@ -48,7 +45,6 @@ pub fn propagate_constants(program: &mut IrProgram) -> usize {
             } => {
                 propagate_operand(operand, &known_constants, &mut propagated_count);
 
-                // The result is not known until constant folding evaluates it.
                 known_constants.remove(&*destination);
             }
 
@@ -62,7 +58,6 @@ pub fn propagate_constants(program: &mut IrProgram) -> usize {
 
                 propagate_operand(right, &known_constants, &mut propagated_count);
 
-                // The result is not known until constant folding evaluates it.
                 known_constants.remove(&*destination);
             }
 
@@ -71,15 +66,12 @@ pub fn propagate_constants(program: &mut IrProgram) -> usize {
             }
 
             InstructionKind::JumpIfFalse { condition, .. } => {
-                // Propagate the condition before reaching the boundary.
                 propagate_operand(condition, &known_constants, &mut propagated_count);
 
-                // Do not carry assumptions into either branch.
                 known_constants.clear();
             }
 
             InstructionKind::Jump { .. } => {
-                // Do not carry assumptions beyond an unconditional jump.
                 known_constants.clear();
             }
         }

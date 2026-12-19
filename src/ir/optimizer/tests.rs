@@ -57,9 +57,7 @@ fn assert_folded(program: &IrProgram, index: usize, destination: TempId, expecte
     );
 }
 
-// ------------------------------------------------------------
 // ARITHMETIC
-// ------------------------------------------------------------
 
 #[test]
 fn folds_integer_arithmetic() {
@@ -147,9 +145,8 @@ fn folds_mixed_type_string_concatenation() {
     assert_folded(&program, 1, TempId(1), Literal::String("true!".into()));
 }
 
-// ------------------------------------------------------------
+
 // UNARY OPERATIONS
-// ------------------------------------------------------------
 
 #[test]
 fn folds_integer_negation() {
@@ -181,9 +178,7 @@ fn folds_boolean_not() {
     assert_folded(&program, 0, TempId(0), Literal::Boolean(false));
 }
 
-// ------------------------------------------------------------
 // STRINGS AND COMPARISONS
-// ------------------------------------------------------------
 
 #[test]
 fn folds_string_concatenation() {
@@ -249,9 +244,7 @@ fn folds_logical_operations() {
     assert_folded(&program, 0, TempId(0), Literal::Boolean(false));
 }
 
-// ------------------------------------------------------------
 // UNSAFE OR UNSUPPORTED OPERATIONS
-// ------------------------------------------------------------
 
 #[test]
 fn does_not_fold_integer_division_by_zero() {
@@ -327,9 +320,7 @@ fn does_not_fold_non_constant_operands() {
     ));
 }
 
-// ------------------------------------------------------------
 // METADATA PRESERVATION
-// ------------------------------------------------------------
 
 #[test]
 fn preserves_source_information_and_temporary_type() {
@@ -359,15 +350,12 @@ fn preserves_source_information_and_temporary_type() {
     );
 }
 
-// ------------------------------------------------------------
 // CONSTANT PROPAGATION
-// ------------------------------------------------------------
 
 #[test]
 fn propagates_direct_temporary_value() {
     let mut program = IrProgram::default();
 
-    // t0 = 10
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Move {
             destination: Place::Temporary(TempId(0)),
@@ -376,7 +364,6 @@ fn propagates_direct_temporary_value() {
         source: test_source(),
     });
 
-    // t1 = t0
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Move {
             destination: Place::Temporary(TempId(1)),
@@ -400,7 +387,6 @@ fn propagates_direct_temporary_value() {
 fn propagates_temporary_value_into_binary_instruction() {
     let mut program = IrProgram::default();
 
-    // t0 = 10
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Move {
             destination: Place::Temporary(TempId(0)),
@@ -409,7 +395,6 @@ fn propagates_temporary_value_into_binary_instruction() {
         source: test_source(),
     });
 
-    // t1 = t0 + 5
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Binary {
             destination: TempId(1),
@@ -437,7 +422,6 @@ fn propagates_temporary_value_into_binary_instruction() {
 fn propagates_multiple_uses_of_same_temporary() {
     let mut program = IrProgram::default();
 
-    // t0 = 7
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Move {
             destination: Place::Temporary(TempId(0)),
@@ -446,7 +430,6 @@ fn propagates_multiple_uses_of_same_temporary() {
         source: test_source(),
     });
 
-    // print t0
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Print {
             value: Operand::Temporary(TempId(0)),
@@ -454,7 +437,6 @@ fn propagates_multiple_uses_of_same_temporary() {
         source: test_source(),
     });
 
-    // print t0 again
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Print {
             value: Operand::Temporary(TempId(0)),
@@ -478,7 +460,6 @@ fn propagates_multiple_uses_of_same_temporary() {
 fn does_not_propagate_unknown_temporary() {
     let mut program = IrProgram::default();
 
-    // t1 = t0 + 5, but t0 has no known value.
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Binary {
             destination: TempId(1),
@@ -504,7 +485,6 @@ fn does_not_propagate_unknown_temporary() {
 fn does_not_propagate_across_label() {
     let mut program = IrProgram::default();
 
-    // t0 = 10
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Move {
             destination: Place::Temporary(TempId(0)),
@@ -513,13 +493,11 @@ fn does_not_propagate_across_label() {
         source: test_source(),
     });
 
-    // label L0
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Label(crate::ir::operand::LabelId(0)),
         source: test_source(),
     });
 
-    // print t0
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Print {
             value: Operand::Temporary(TempId(0)),
@@ -541,7 +519,6 @@ fn does_not_propagate_across_label() {
 fn does_not_propagate_across_jump() {
     let mut program = IrProgram::default();
 
-    // t0 = 10
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Move {
             destination: Place::Temporary(TempId(0)),
@@ -550,7 +527,6 @@ fn does_not_propagate_across_jump() {
         source: test_source(),
     });
 
-    // jump L0
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Jump {
             target: crate::ir::operand::LabelId(0),
@@ -558,7 +534,6 @@ fn does_not_propagate_across_jump() {
         source: test_source(),
     });
 
-    // print t0
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Print {
             value: Operand::Temporary(TempId(0)),
@@ -621,7 +596,6 @@ fn optimization_pipeline_propagates_then_folds_constants() {
 
     let mut program = IrProgram::default();
 
-    // t0 = 10
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Move {
             destination: Place::Temporary(TempId(0)),
@@ -630,7 +604,6 @@ fn optimization_pipeline_propagates_then_folds_constants() {
         source: test_source(),
     });
 
-    // t1 = t0 + 5
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Binary {
             destination: TempId(1),
@@ -641,7 +614,6 @@ fn optimization_pipeline_propagates_then_folds_constants() {
         source: test_source(),
     });
 
-    // t2 = t1 * 2
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Binary {
             destination: TempId(2),
@@ -652,7 +624,6 @@ fn optimization_pipeline_propagates_then_folds_constants() {
         source: test_source(),
     });
 
-    // print t2
     program.instructions.push(IrInstruction {
         kind: InstructionKind::Print {
             value: Operand::Temporary(TempId(2)),

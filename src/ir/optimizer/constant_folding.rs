@@ -5,9 +5,7 @@ use super::super::instruction::InstructionKind;
 use super::super::operand::{Operand, Place};
 use super::super::program::IrProgram;
 
-/// Folds unary and binary instructions whose operands are constants.
-///
-/// Returns the number of instructions successfully folded.
+/// Folds unary and binary instructions whose operands are constants and returns the number of instructions successfully folded.
 pub fn fold_constants(program: &mut IrProgram) -> usize {
     let mut folded_count = 0;
 
@@ -42,10 +40,6 @@ pub fn fold_constants(program: &mut IrProgram) -> usize {
     folded_count
 }
 
-// ------------------------------------------------------------
-// UNARY CONSTANT FOLDING
-// ------------------------------------------------------------
-
 fn fold_unary(operator: UnaryOp, operand: &Literal) -> Option<Literal> {
     match (operator, operand) {
         (UnaryOp::Negate, Literal::Integer(value)) => value.checked_neg().map(Literal::Integer),
@@ -57,10 +51,6 @@ fn fold_unary(operator: UnaryOp, operand: &Literal) -> Option<Literal> {
         _ => None,
     }
 }
-
-// ------------------------------------------------------------
-// BINARY CONSTANT FOLDING
-// ------------------------------------------------------------
 
 fn fold_binary(left: &Literal, operator: BinaryOp, right: &Literal) -> Option<Literal> {
     use BinaryOp::*;
@@ -100,8 +90,6 @@ fn fold_binary(left: &Literal, operator: BinaryOp, right: &Literal) -> Option<Li
             }
         }
 
-        // String concatenation. When either operand is a string, convert both
-        // literal values to their normal textual representation.
         (Add, Literal::String(_), _) | (Add, _, Literal::String(_)) => Some(Literal::String(
             format!("{}{}", literal_to_string(left), literal_to_string(right)),
         )),
@@ -160,10 +148,6 @@ fn literal_to_string(value: &Literal) -> String {
         Literal::String(value) => value.clone(),
     }
 }
-
-// ------------------------------------------------------------
-// FLOAT SAFETY
-// ------------------------------------------------------------
 
 /// Rejects infinity and NaN results.
 fn finite_float(value: f64) -> Option<Literal> {

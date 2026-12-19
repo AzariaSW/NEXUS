@@ -754,7 +754,6 @@ mod tests {
 
         assert!(vm.run().is_ok());
 
-        // Instruction 1 was skipped.
         assert_eq!(vm.stack, vec![RuntimeValue::Integer(20)]);
     }
 
@@ -775,7 +774,6 @@ mod tests {
 
         assert!(vm.run().is_ok());
 
-        // The false condition caused instruction 2 to be skipped.
         assert_eq!(vm.stack, vec![RuntimeValue::Integer(20)]);
     }
 
@@ -796,7 +794,6 @@ mod tests {
 
         assert!(vm.run().is_ok());
 
-        // The true condition continued to the next instruction.
         assert_eq!(
             vm.stack,
             vec![RuntimeValue::Integer(10), RuntimeValue::Integer(20)]

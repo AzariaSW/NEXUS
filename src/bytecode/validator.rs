@@ -215,21 +215,16 @@ impl BytecodeValidator {
 
         let instruction_count = program.instructions.len();
 
-        // Each entry represents the expected stack types before
-        // executing the corresponding instruction.
-        // The final entry represents the state at program termination.
         let mut stack_types: Vec<Option<Vec<SemanticType>>> = vec![None; instruction_count + 1];
 
         let mut join_error_reported = vec![false; instruction_count + 1];
 
         let mut worklist = VecDeque::new();
 
-        // Execution starts with an empty stack.
         stack_types[0] = Some(Vec::new());
         worklist.push_back(0);
 
         while let Some(index) = worklist.pop_front() {
-            // Read the current stack state.
             let mut stack = match &stack_types[index] {
                 Some(stack) => stack.clone(),
                 None => {
@@ -237,8 +232,6 @@ impl BytecodeValidator {
                 }
             };
 
-            // Reaching the end of the instruction sequence means
-            // the program has terminated.
             if index == instruction_count {
                 if !stack.is_empty() {
                     errors.push(BytecodeValidationError::new(
@@ -447,7 +440,6 @@ impl BytecodeValidator {
                 },
             }
 
-            // Do not propagate a stack state produced by an invalid instruction.
             if !valid {
                 continue;
             }
@@ -470,7 +462,6 @@ impl BytecodeValidator {
             }
 
             for successor in successors {
-                // Invalid jump destinations are handled by the jump validator.
                 if successor > instruction_count {
                     continue;
                 }

@@ -53,10 +53,7 @@ impl IrValidator {
     pub fn validate_labels(program: &IrProgram) -> Vec<IrValidationError> {
         let mut errors = Vec::new();
 
-        // ----------------------------------------------------
         // PASS 1: COLLECT LABEL DEFINITIONS
-        // ----------------------------------------------------
-
         let mut defined_labels = HashSet::<LabelId>::new();
 
         for (index, instruction) in program.instructions.iter().enumerate() {
@@ -71,10 +68,7 @@ impl IrValidator {
             }
         }
 
-        // ----------------------------------------------------
         // PASS 2: CHECK JUMP TARGETS
-        // ----------------------------------------------------
-
         for (index, instruction) in program.instructions.iter().enumerate() {
             let target = match &instruction.kind {
                 InstructionKind::Jump { target } => Some(target),
@@ -101,14 +95,9 @@ impl IrValidator {
     /// Checks temporary definitions, uses, and type information.
     pub fn validate_temporaries(program: &IrProgram) -> Vec<IrValidationError> {
         let mut errors = Vec::new();
-
-        // Stores the first definition of each temporary.
         let mut definitions: HashMap<TempId, (usize, SourceInfo)> = HashMap::new();
 
-        // --------------------------------------------------------
         // CHECK TEMPORARY USES AND DEFINITIONS
-        // --------------------------------------------------------
-
         for (index, instruction) in program.instructions.iter().enumerate() {
             let mut uses = Vec::new();
             let mut definition = None;
@@ -171,15 +160,10 @@ impl IrValidator {
                 InstructionKind::Label(_) | InstructionKind::Jump { .. } => {}
             }
 
-            // ----------------------------------------------------
             // CHECK USES BEFORE DEFINITIONS
-            // ----------------------------------------------------
-
             let mut checked_uses = HashSet::new();
 
             for temp_id in uses {
-                // Avoid reporting the same missing temporary twice
-                // within one instruction.
                 if !checked_uses.insert(temp_id) {
                     continue;
                 }
@@ -193,10 +177,7 @@ impl IrValidator {
                 }
             }
 
-            // ----------------------------------------------------
             // RECORD TEMPORARY DEFINITION
-            // ----------------------------------------------------
-
             if let Some(temp_id) = definition {
                 if definitions.contains_key(&temp_id) {
                     errors.push(IrValidationError::new(
@@ -210,10 +191,7 @@ impl IrValidator {
             }
         }
 
-        // --------------------------------------------------------
         // CHECK TEMPORARY TYPE INFORMATION
-        // --------------------------------------------------------
-
         for (temp_id, (index, source)) in &definitions {
             if !program.temporary_types.contains_key(temp_id) {
                 errors.push(IrValidationError::new(
@@ -472,8 +450,6 @@ mod tests {
             ..Default::default()
         };
 
-        // t0 is defined, so it needs a registered type.
-        // t1 is intentionally undefined.
         program.temporary_types.insert(temp0, SemanticType::Int);
 
         let errors = IrValidator::validate_temporaries(&program);
