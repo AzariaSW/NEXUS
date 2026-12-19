@@ -216,22 +216,35 @@ fn main() -> ExitCode {
     // CREATE REPORT FILES
     // --------------------------------------------------------
 
-    let source_file = std::path::Path::new(&source_path);
+    let source_file = Path::new(&source_path);
 
     let source_stem = source_file
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or("nexus");
 
-    let lexer_report_path = source_file.with_file_name(format!("{}_lexer.txt", source_stem));
+    // Create a dedicated report directory beside the source file.
+    let report_dir = source_file.with_file_name(format!("{}_reports", source_stem));
 
-    let parser_report_path = source_file.with_file_name(format!("{}_parser.txt", source_stem));
+    if let Err(error) = std::fs::create_dir_all(&report_dir) {
+        eprintln!(
+            "Error creating report directory '{}': {}",
+            report_dir.display(),
+            error
+        );
+        return ExitCode::FAILURE;
+    }
 
-    let semantic_report_path = source_file.with_file_name(format!("{}_semantic.txt", source_stem));
+    // Define report file paths inside the report directory.
+    let lexer_report_path = report_dir.join(format!("{}_lexer.txt", source_stem));
 
-    let ir_report_path = source_file.with_file_name(format!("{}_ir.txt", source_stem));
+    let parser_report_path = report_dir.join(format!("{}_parser.txt", source_stem));
 
-    let bytecode_report_path = source_file.with_file_name(format!("{}_bytecode.txt", source_stem));
+    let semantic_report_path = report_dir.join(format!("{}_semantic.txt", source_stem));
+
+    let ir_report_path = report_dir.join(format!("{}_ir.txt", source_stem));
+
+    let bytecode_report_path = report_dir.join(format!("{}_bytecode.txt", source_stem));
 
     let mut lexer_file = open_report!(&lexer_report_path, "lexer");
 
@@ -953,12 +966,8 @@ fn main() -> ExitCode {
                 .unwrap_or("Unknown report I/O error")
         );
     } else {
-        println!("\nCompiler reports generated:");
-        println!("  {}", lexer_report_path.display());
-        println!("  {}", parser_report_path.display());
-        println!("  {}", semantic_report_path.display());
-        println!("  {}", ir_report_path.display());
-        println!("  {}", bytecode_report_path.display());
+        println!("\nCompiler reports generated successfully!");
+        println!("Report directory: {}", report_dir.display());
     }
 
     exit_code
