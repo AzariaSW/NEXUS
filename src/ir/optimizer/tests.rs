@@ -145,7 +145,6 @@ fn folds_mixed_type_string_concatenation() {
     assert_folded(&program, 1, TempId(1), Literal::String("true!".into()));
 }
 
-
 // UNARY OPERATIONS
 
 #[test]

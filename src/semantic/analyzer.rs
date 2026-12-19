@@ -303,7 +303,6 @@ impl Analyzer {
                 operator,
                 right,
             } => {
-
                 let left_type = self.infer_expression(left);
                 let right_type = self.infer_expression(right);
 
@@ -487,7 +486,7 @@ mod tests {
                 actual: SemanticType::Float,
             }
         ));
-        
+
         assert_eq!(result.symbols.len(), 1);
     }
 
