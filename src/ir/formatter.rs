@@ -146,7 +146,6 @@ mod tests {
     use std::collections::HashMap;
 
     use crate::parser::ast::{NodeId, Position, Span};
-    use crate::semantic::types::SemanticType;
 
     use super::super::instruction::SourceInfo;
 

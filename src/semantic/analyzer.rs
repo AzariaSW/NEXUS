@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::parser::ast::{Expr, ExprKind, IncrementOp, NodeId, Program, Stmt, StmtKind};
+use crate::parser::ast::{Expr, ExprKind, NodeId, Program, Stmt, StmtKind};
 
 use super::error::{SemanticError, SemanticErrorKind};
 use super::events::SemanticEvent;

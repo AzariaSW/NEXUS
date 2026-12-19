@@ -1,5 +1,5 @@
-use crate::bytecode::instruction::{BytecodeSource, InstructionIndex, Opcode};
-use crate::bytecode::program::{BytecodeProgram, SlotId};
+use crate::bytecode::instruction::{BytecodeSource, Opcode};
+use crate::bytecode::program::BytecodeProgram;
 use crate::parser::ast::{BinaryOp, UnaryOp};
 
 use super::error::RuntimeError;
@@ -29,18 +29,6 @@ impl<'a> VirtualMachine<'a> {
     /// Returns the output produced by Print instructions.
     pub fn output(&self) -> &[String] {
         &self.output
-    }
-
-    pub fn instruction_pointer(&self) -> usize {
-        self.instruction_pointer
-    }
-
-    pub fn slot_count(&self) -> usize {
-        self.slots.len()
-    }
-
-    pub fn stack_depth(&self) -> usize {
-        self.stack.len()
     }
 
     /// Executes the supported bytecode instructions.
@@ -259,14 +247,6 @@ impl<'a> VirtualMachine<'a> {
                     return Ok(true);
                 }
             }
-
-            _ => {
-                return Err(RuntimeError::new(
-                    "Instruction is not supported by the VM yet",
-                    index,
-                    source,
-                ));
-            }
         }
 
         Ok(false)
@@ -405,7 +385,7 @@ fn apply_binary(
 mod tests {
     use super::*;
 
-    use crate::bytecode::instruction::BytecodeInstruction;
+    use crate::bytecode::instruction::{BytecodeInstruction, InstructionIndex};
     use crate::bytecode::program::{Slot, SlotId, SlotKind};
     use crate::lexer::token::Literal;
     use crate::parser::ast::{NodeId, Position, Span};
@@ -454,7 +434,7 @@ mod tests {
 
         assert!(vm.run().is_ok());
         assert_eq!(vm.stack, vec![RuntimeValue::Integer(42)]);
-        assert_eq!(vm.instruction_pointer(), 1);
+        assert_eq!(vm.instruction_pointer, 1);
     }
 
     #[test]
@@ -536,7 +516,7 @@ mod tests {
         let error = vm.run().unwrap_err();
 
         assert!(error.message.contains("Type mismatch"));
-        assert_eq!(vm.stack_depth(), 1);
+        assert_eq!(vm.stack.len(), 1);
     }
 
     #[test]
@@ -685,7 +665,7 @@ mod tests {
 
         assert!(vm.run().is_ok());
         assert_eq!(vm.output(), &["42"]);
-        assert_eq!(vm.stack_depth(), 0);
+        assert_eq!(vm.stack.len(), 0);
     }
 
     #[test]
@@ -755,7 +735,7 @@ mod tests {
         let error = vm.run().unwrap_err();
 
         assert!(error.message.contains("Print type mismatch"));
-        assert_eq!(vm.stack_depth(), 1);
+        assert_eq!(vm.stack.len(), 1);
     }
 
     #[test]
@@ -837,8 +817,8 @@ mod tests {
         let mut vm = VirtualMachine::new(&program);
 
         assert!(vm.run().is_ok());
-        assert_eq!(vm.stack_depth(), 0);
-        assert_eq!(vm.instruction_pointer(), 2);
+        assert_eq!(vm.stack.len(), 0);
+        assert_eq!(vm.instruction_pointer, 2);
     }
 
     #[test]

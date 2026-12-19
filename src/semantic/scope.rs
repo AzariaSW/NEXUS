@@ -40,9 +40,4 @@ impl Scope {
     pub fn get_symbol(&self, name: &str) -> Option<SymbolId> {
         self.symbols.get(name).copied()
     }
-
-    /// Returns the symbols declared directly in this scope.
-    pub fn symbols(&self) -> &HashMap<String, SymbolId> {
-        &self.symbols
-    }
 }

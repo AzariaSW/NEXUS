@@ -105,50 +105,96 @@ fn format_runtime_error(error: &vm::error::RuntimeError, source: &str, filename:
     )
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum CliAction {
+    Help,
+    Version,
+    Run(String),
+}
+
+fn parse_cli_args(args: &[String]) -> Result<CliAction, String> {
+    match args {
+        [] => {
+            Err("No source file provided.\nUse 'nexus --help' for usage information.".to_string())
+        }
+
+        [arg] if arg == "--help" || arg == "-h" => Ok(CliAction::Help),
+
+        [arg] if arg == "--version" || arg == "-V" => Ok(CliAction::Version),
+
+        [arg] if arg == "run" => {
+            Err("Missing source file. Usage: nexus run <source-file.nxs>".to_string())
+        }
+
+        [arg] if arg.starts_with('-') => Err(format!(
+            "Unknown option '{}'. Use 'nexus --help' for usage information.",
+            arg
+        )),
+
+        [arg] => Ok(CliAction::Run(arg.clone())),
+
+        [command, source] if command == "run" => Ok(CliAction::Run(source.clone())),
+
+        [command, ..] if command == "run" => {
+            Err("Too many arguments. Usage: nexus run <source-file.nxs>".to_string())
+        }
+
+        _ => Err("Too many arguments.\nUsage: nexus run <source-file.nxs>".to_string()),
+    }
+}
+
+fn print_help(program_name: &str) {
+    println!("NEXUS - Programming Language Compiler");
+    println!();
+    println!("USAGE:");
+    println!("    {} run <source-file.nxs>", program_name);
+    println!("    {} <source-file.nxs>", program_name);
+    println!();
+    println!("OPTIONS:");
+    println!("    -h, --help       Display this help message");
+    println!("    -V, --version    Display compiler version");
+    println!();
+    println!("EXAMPLES:");
+    println!("    {} run program.nxs", program_name);
+    println!("    {} program.nxs", program_name);
+}
+
 fn main() -> ExitCode {
     let mut exit_code = ExitCode::SUCCESS;
     // --------------------------------------------------------
     // READ SOURCE FILE
     // --------------------------------------------------------
 
-    let mut args = std::env::args();
+    let program_name = std::env::args()
+        .next()
+        .and_then(|arg| {
+            Path::new(&arg)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| "nexus".to_string());
 
-    let program_name = args.next().unwrap_or_else(|| "nexus".to_string());
+    let args: Vec<String> = std::env::args().skip(1).collect();
 
-    let Some(source_path) = args.next() else {
-        eprintln!("Usage: {} <source-file.nxs>", program_name);
-        eprintln!("Use '{} --help' for more information.", program_name);
-        return ExitCode::FAILURE;
+    let source_path = match parse_cli_args(&args) {
+        Ok(CliAction::Help) => {
+            print_help(&program_name);
+            return ExitCode::SUCCESS;
+        }
+
+        Ok(CliAction::Version) => {
+            println!("NEXUS {}", env!("CARGO_PKG_VERSION"));
+            return ExitCode::SUCCESS;
+        }
+
+        Ok(CliAction::Run(path)) => path,
+
+        Err(error) => {
+            eprintln!("Error: {}", error);
+            return ExitCode::FAILURE;
+        }
     };
-
-    // Handle help command
-    if source_path == "--help" || source_path == "-h" {
-        println!("NEXUS - Programming Language Compiler");
-        println!();
-        println!("USAGE:");
-        println!("    {} <source-file.nxs>", program_name);
-        println!();
-        println!("OPTIONS:");
-        println!("    -h, --help       Display this help message");
-        println!("    -V, --version    Display compiler version");
-        println!();
-        println!("EXAMPLE:");
-        println!("    {} program.nxs", program_name);
-
-        return ExitCode::SUCCESS;
-    }
-
-    // Handle version command
-    if source_path == "--version" || source_path == "-V" {
-        println!("NEXUS {}", env!("CARGO_PKG_VERSION"));
-        return ExitCode::SUCCESS;
-    }
-
-    if args.next().is_some() {
-        eprintln!("Error: Too many arguments.");
-        eprintln!("Usage: {} <source-file.nxs>", program_name);
-        return ExitCode::FAILURE;
-    }
 
     if std::path::Path::new(&source_path)
         .extension()
@@ -420,7 +466,7 @@ fn main() -> ExitCode {
             .report("Failed to write to semantic.txt", &mut report_status);
 
         for event in &result.events {
-            writeln!(semantic_file, "{:#?}", event)
+            writeln!(semantic_file, "{}", event)
                 .report("Failed to write semantic event", &mut report_status);
         }
 
@@ -916,4 +962,59 @@ fn main() -> ExitCode {
     }
 
     exit_code
+}
+
+#[cfg(test)]
+mod cli_tests {
+    use super::*;
+
+    fn parse(args: &[&str]) -> Result<CliAction, String> {
+        let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
+        parse_cli_args(&args)
+    }
+
+    #[test]
+    fn test_help_flag() {
+        assert_eq!(parse(&["--help"]), Ok(CliAction::Help));
+        assert_eq!(parse(&["-h"]), Ok(CliAction::Help));
+    }
+
+    #[test]
+    fn test_version_flag() {
+        assert_eq!(parse(&["--version"]), Ok(CliAction::Version));
+        assert_eq!(parse(&["-V"]), Ok(CliAction::Version));
+    }
+
+    #[test]
+    fn test_run_command() {
+        assert_eq!(
+            parse(&["run", "test.nxs"]),
+            Ok(CliAction::Run("test.nxs".to_string()))
+        );
+    }
+
+    #[test]
+    fn test_short_file_command() {
+        assert_eq!(
+            parse(&["test.nxs"]),
+            Ok(CliAction::Run("test.nxs".to_string()))
+        );
+    }
+
+    #[test]
+    fn test_missing_source_file() {
+        assert!(parse(&[]).is_err());
+        assert!(parse(&["run"]).is_err());
+    }
+
+    #[test]
+    fn test_too_many_arguments() {
+        assert!(parse(&["run", "test.nxs", "extra"]).is_err());
+        assert!(parse(&["test.nxs", "extra"]).is_err());
+    }
+
+    #[test]
+    fn test_unknown_option() {
+        assert!(parse(&["--unknown"]).is_err());
+    }
 }

@@ -436,10 +436,6 @@ impl<'a> IrGenerator<'a> {
             source: SourceInfo { node_id, span },
         });
     }
-
-    pub fn into_program(self) -> IrProgram {
-        self.program
-    }
 }
 
 #[cfg(test)]
