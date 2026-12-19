@@ -228,7 +228,7 @@ Install Rust using the [official Rust installation instructions](https://www.rus
 ### 6.2 Clone the Repository
 
 ```bash
-git clone <repository-url>
+git clone 'https://github.com/AzariaSW/NEXUS'
 cd NEXUS
 ```
 

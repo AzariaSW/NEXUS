@@ -128,7 +128,7 @@ This section records the functional and non-functional requirements that guide t
 | FR-13 | Bytecode validation | Validate slot references, jump targets, instruction operands, and stack-type behavior. |
 | FR-14 | Program execution | Execute validated bytecode in the custom stack-based VM. |
 | FR-15 | Runtime diagnostics | Detect runtime failures such as invalid stack/slot use, division by zero, and arithmetic errors, and retain source context where available. |
-| FR-16 | Report generation | Generate lexer, parser, semantic, IR, and bytecode text reports of one file in a one directory. |
+| FR-16 | Report generation | Generate five diagnostic text reports for a source file inside a dedicated sibling directory named after the source file. |
 | FR-17 | Program output | Display the output produced by NEXUS `print` instructions. |
 
 ## 2.2 Non-Functional Requirements
@@ -1316,6 +1316,17 @@ The compiler driver creates five reports insidea dedicated sibling directory nam
 | `<stem>_ir.txt` | Generated TAC, IR-generation diagnostics, validation results, optimization statistics, and optimized IR. |
 | `<stem>_bytecode.txt` | Generated slots, bytecode instructions, validation results, VM execution status, output, and runtime diagnostics. |
 
+example:
+```
+project/
+├── program.nxs
+└── program_reports/
+    ├── program_lexer.txt
+    ├── program_parser.txt
+    ├── program_semantic.txt
+    ├── program_ir.txt
+    └── program_bytecode.txt
+```
 Report-writing failures are recorded by the driver's report status helper. The bytecode is executed in memory; the text bytecode report is for inspection and is not a serialized executable bytecode file.
 
 ---

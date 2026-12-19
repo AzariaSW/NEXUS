@@ -414,7 +414,8 @@ unary                   → ( "++" | "--" ) IDENTIFIER
                         | ( "!" | "-" ) unary
                         | postfix ;
 
-postfix                 → primary [ "++" | "--" ] ;
+postfix                 → IDENTIFIER [ "++" | "--" ]
+                        | primary ;
 
 primary                 → INTEGER
                         | FLOAT
@@ -424,20 +425,22 @@ primary                 → INTEGER
                         | "(" expression ")" ;
 ```
 
+The grammar restricts prefix and postfix increment/decrement operands to identifiers. They cannot be applied directly to literals, grouped expressions, or arbitrary computed expressions.
+
 ### 7.4 Operator Precedence and Associativity
 
 Operators at higher levels in this table bind more tightly.
 
-| Precedence (highest first) | Operators            | Associativity |
-| -------------------------- | -------------------- | ------------- |
-| 1                          | Postfix `++`, `--`   | Left          |
-| 2                          | Prefix `++`, `--`, unary `!`, `-` | Right |
-| 3                          | `*`, `/`, `%`        | Left          |
-| 4                          | `+`, `-`             | Left          |
-| 5                          | `<`, `>`, `<=`, `>=` | Left          |
-| 6                          | `==`, `!=`           | Left          |
-| 7                          | `&&`                 | Left          |
-| 8                          | `||`                 | Left          |
+| Precedence (highest first) | Operators | Associativity |
+|---|---|---|
+| 1 | Postfix `++`, `--` | Left |
+| 2 | Prefix `++`, `--`, unary `!`, `-` | Right |
+| 3 | `*`, `/`, `%` | Left |
+| 4 | `+`, `-` | Left |
+| 5 | `<`, `>`, `<=`, `>=` | Left |
+| 6 | `==`, `!=` | Left |
+| 7 | `&&` | Left |
+| 8 | `||` | Left |
 
 For example:
 
@@ -449,7 +452,7 @@ print(count++); // 4, then count becomes 5
 print(++count); // count becomes 6, then prints 6
 ```
 
-is grouped as:
+The arithmetic expression is grouped as:
 
 ```text
 10 + (2 * 3)
@@ -471,15 +474,9 @@ is grouped as:
 
 ```text
 (10 - 3) - 2
-```
+```</Writing
 
 ---
-
-## 8. Static Semantic Rules
-
-Semantic analysis checks whether a syntactically valid program follows the language's type and variable rules.
-
-The semantic analyzer traverses the AST, maintains a symbol table, determines expression types, resolves variable references, and collects semantic errors.
 
 ### 8.1 Type System
 
@@ -668,6 +665,8 @@ let allowed: bool = active && true;
 let denied: bool = !active;
 ```
 
+**Logical AND (&&) and logical OR (||) use eager evaluation. Both operands are evaluated from left to right before the logical operation is performed. The operators do not currently implement short-circuit evaluation.**
+
 ### 8.7 Unary Operations
 
 Unary negation (`-`) accepts numeric values.
@@ -722,6 +721,15 @@ print(3.14);
 print(true);
 print("Hello NEXUS");
 ```
+
+### 8.10 Runtime Arithmetic Behavior
+
+Document:
+1. Integer division and truncation.
+2. Division-by-zero errors.
+3. Modulo-by-zero errors.
+4. Integer overflow behavior.
+5. Floating-point arithmetic behavior.
 
 ---
 
@@ -897,14 +905,15 @@ Semantic errors occur when a syntactically valid program violates the language's
 
 Implemented semantic error categories include:
 
-| Error                    | Meaning                                                            |
-| ------------------------ | ------------------------------------------------------------------ |
-| Duplicate declaration    | A variable is declared more than once in the same scope            |
-| Undeclared variable      | A variable is referenced or assigned without a visible declaration |
-| Type mismatch            | An expression's type does not match the required type              |
-| Invalid unary operation  | A unary operator is used with an unsupported operand type          |
-| Invalid binary operation | A binary operator is used with incompatible operand types          |
-| Non-Boolean condition    | An `if` or `while` condition does not have type `bool`             |
+| Error                      | Meaning                                                               |
+| -------------------------- | --------------------------------------------------------------------- |
+| Duplicate declaration      | A variable is declared more than once in the same scope               |
+| Undeclared variable        | A variable is referenced or assigned without a visible declaration    |
+| Type mismatch              | An expression's type does not match the required type                 |
+| Invalid unary operation    | A unary operator is used with an unsupported operand type             |
+| Invalid binary operation   | A binary operator is used with incompatible operand types             |
+| Non-Boolean condition      | An `if` or `while` condition does not have type `bool`                |
+| Invalid increment operation| Increment/decrement is applied to a variable that is not of type int. |
 
 Semantic diagnostics include the relevant AST node ID and source span. The compiler report displays the source location and error message.
 
