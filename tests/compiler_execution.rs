@@ -192,8 +192,9 @@ fn incrementing_non_integer_variable_is_rejected() {
         .output()
         .expect("Failed to execute NEXUS compiler");
 
-    let semantic_report = std::fs::read_to_string(test_dir.join("test_semantic.txt"))
-        .expect("Failed to read semantic report");
+    let semantic_report =
+        std::fs::read_to_string(test_dir.join("test_reports").join("test_semantic.txt"))
+            .expect("Failed to read semantic report");
     std::fs::remove_dir_all(&test_dir).expect("Failed to remove temporary test directory");
 
     assert!(
@@ -429,7 +430,7 @@ fn too_many_arguments_returns_failure_exit_code() {
 }
 
 #[test]
-fn compiler_reports_are_created_beside_source_file() {
+fn compiler_reports_are_created_in_dedicated_directory_beside_source_file() {
     let test_id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
     let test_dir =
         std::env::temp_dir().join(format!("nexus_test_{}_{}", std::process::id(), test_id));
@@ -459,7 +460,7 @@ fn compiler_reports_are_created_beside_source_file() {
 
     for report in expected_reports {
         assert!(
-            examples_dir.join(report).exists(),
+            examples_dir.join("hello_reports").join(report).exists(),
             "Expected report '{}' was not created",
             report
         );
@@ -512,8 +513,13 @@ fn report_creation_failure_returns_clear_error_without_panicking() {
     std::fs::create_dir_all(&test_dir).expect("Failed to create temporary directory");
     std::fs::write(test_dir.join("test.nxs"), "print(42);").expect("Failed to write source file");
 
-    // A directory with the report's filename makes File::create fail predictably.
-    std::fs::create_dir(test_dir.join("test_lexer.txt"))
+    // Create the report directory, then make the lexer report path a directory.
+    // File::create will fail when NEXUS attempts to create the lexer report.
+    let report_dir = test_dir.join("test_reports");
+
+    std::fs::create_dir(&report_dir).expect("Failed to create report directory");
+
+    std::fs::create_dir(report_dir.join("test_lexer.txt"))
         .expect("Failed to create conflicting report path");
 
     let output = Command::new(env!("CARGO_BIN_EXE_nexus"))
@@ -618,7 +624,7 @@ fn absolute_source_path_with_spaces_works_from_another_directory() {
 
     for report in expected_reports {
         assert!(
-            source_dir.join(report).exists(),
+            source_dir.join("hello world_reports").join(report).exists(),
             "Expected report '{}' beside the source file",
             report
         );
