@@ -2,5 +2,11 @@
 name = "nexus"
 version = "0.1.0"
 edition = "2024"
+description = "NEXUS programming language compiler and virtual machine"
 
 [dependencies]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
